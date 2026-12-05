@@ -6,7 +6,7 @@ GitHub Pages deploys from `main` at the repository root. `index.html` opens the 
 
 Open [project-proposal.html](project-proposal.html) in a local web browser after cloning or downloading this repository. GitHub's file view shows source rather than running the interactive page.
 
-The self-contained, offline HTML has two accessible tabs: Tutorial and 10 Beginner Projects. It now contains ten full lessons for mathematically experienced readers encountering TLA+ for the first time. Each lesson includes objectives, assumptions, state design, a paper exercise, complete source, a deliberate defect, a witness trace, a repair argument, fairness analysis, exercises with hints and worked answers, and an extension.
+The self-contained, offline HTML has two accessible tabs: Tutorial and 10 Beginner Projects. It now contains ten full lessons for academically experienced readers encountering TLA+ for the first time. Each lesson includes objectives, assumptions, state design, a paper exercise, complete source, a deliberate defect, a witness trace, a repair argument, fairness analysis, exercises with hints and worked answers, and an extension.
 
 There are ten model modules and thirty configurations in `models/`: repaired safety, deliberate invariant failure, and fair progress for each project. All thirty experiments have recorded expected outcomes with TLC 2.19 from the official 1.7.4 tools release. Narrative traces are hand-written pedagogical witnesses. See [verification.html](verification.html) for the complete result record and its limits.
 

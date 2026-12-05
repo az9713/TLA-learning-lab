@@ -78,3 +78,4 @@ $report = [pscustomobject]@{
 }
 $report | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'results.json') -Encoding utf8
 if (@($results | Where-Object { -not $_.passed }).Count -gt 0) { exit 1 }
+exit 0
