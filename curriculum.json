@@ -1,0 +1,1003 @@
+{
+  "edition": "First TLA+ course for mathematically experienced newcomers",
+  "lessons": [
+    {
+      "id": "01-counter",
+      "name": "Counter",
+      "title": "Bounded counter",
+      "duration": "45–60 minutes",
+      "requires": "The introductory Tutorial tab only.",
+      "concept": "Guards, primed variables, inductive invariants and fairness.",
+      "why": "A single variable makes every reachable state visible. You can compare an exhaustive check with a complete mathematical argument before introducing concurrency.",
+      "goals": [
+        "Translate a three-state drawing into Init and Next.",
+        "Separate the value domain from a capacity requirement.",
+        "Explain why safety does not imply progress."
+      ],
+      "scenario": "A counter increments up to a fixed capacity and then resets. The system is cyclic; reaching capacity is an ordinary state, not an error.",
+      "assumptions": [
+        "Max is a positive natural constant; the supplied configurations set it to 2.",
+        "Increment and reset are atomic steps. A reader cannot observe a half-completed increment.",
+        "The model has no clock and does not promise that a user presses a button."
+      ],
+      "state": [
+        [
+          "n",
+          "0 initially; a natural number",
+          "The only changing system value."
+        ],
+        [
+          "Max",
+          "2 in the supplied configurations",
+          "A constant fixed for an entire run."
+        ],
+        [
+          "Broken",
+          "FALSE or TRUE",
+          "A constant selecting the rule under study, not a state variable."
+        ]
+      ],
+      "paper": [
+        "Draw 0 → 1 → 2 → 0. Label the first two edges Increment and the final edge Reset.",
+        "At each circle evaluate n < Max and n = Max before following an edge.",
+        "Replace < with ≤ and draw the extra edge. Record the first state violating capacity."
+      ],
+      "explain": [
+        "TLA+ actions are predicates on two states. The conjunct n < Max constrains the current state; n' = n + 1 constrains the next. Their order on the page does not define an execution order. A conjunction must hold as a whole.",
+        "Next is a disjunction of possible actions. With Broken = TRUE, both Increment and Reset are enabled at two. A model checker considers both successors; writing Reset after Increment gives it no priority.",
+        "Spec permits stuttering as well as Next. TypeOK checks that n is a natural number; WithinLimit is the separate requirement n ≤ Max. Do not make the desired capacity bound your only type check, or the distinction between a legal value and an acceptable system state becomes less visible."
+      ],
+      "proof": "Base: Init sets n to zero, so n ≤ Max. Step: if Increment is enabled in the correct model, integer n < Max implies n + 1 ≤ Max. Reset sets n to zero. Stuttering leaves the inequality unchanged. Thus Init ⇒ WithinLimit and WithinLimit ∧ [Next]_vars ⇒ WithinLimit'. This argument covers every positive Max; a TLC run with Max = 2 covers only that configured instance.",
+      "trace": [
+        [
+          "0",
+          "Init",
+          "n = 0"
+        ],
+        [
+          "1",
+          "Increment",
+          "n = 1"
+        ],
+        [
+          "2",
+          "Increment",
+          "n = 2"
+        ],
+        [
+          "3",
+          "Broken Increment",
+          "n = 3; WithinLimit is false"
+        ]
+      ],
+      "diagnosis": "The guard admits the boundary value as a source of another increment. Restore n < Max. Clamping the displayed result without changing the transition relation would conceal the error rather than repair the specified behavior.",
+      "liveness": "Progress means eventually reaching capacity: <> (n = Max). Spec allows n = 0 forever by stuttering. FairSpec adds weak fairness of Increment: if that action remains enabled, it must eventually occur. Below capacity it stays enabled until an increment, so finitely many increments reach Max. Reset need not be fair for this one-time goal.",
+      "exercises": [
+        [
+          "Why does TypeOK still hold at the bad state?",
+          "Distinguish membership in Nat from the capacity requirement.",
+          "3 is a natural number. The defect violates WithinLimit, not TypeOK. A type-correct transition can still be wrong."
+        ],
+        [
+          "If Max becomes 5, how does the shortest overflow witness change?",
+          "Count increments from Init.",
+          "Six increments reach n = 6. The repaired inductive argument still works, but the Max = 2 TLC result alone establishes nothing about Max = 5."
+        ],
+        [
+          "Does weak fairness of Next imply eventual capacity?",
+          "Inspect which non-stuttering action is enabled below the limit.",
+          "For this particular correct model, yes: below Max only Increment is enabled. In larger systems, fairness of a disjunction can be satisfied by repeatedly choosing a different action."
+        ]
+      ],
+      "finish": "Submit the three-state graph, the expected four-state failing trace, an actual run record if TLC is available, and the base/step argument in your own words.",
+      "extension": "Add Decrement with guard n > 0. Reassess liveness: fair increments can be undone by decrements forever. The original progress argument no longer follows merely from fair increments.",
+      "model": "---------------- MODULE Counter ----------------\nEXTENDS Naturals\nCONSTANTS Broken, Max\nASSUME /\\ Broken \\in BOOLEAN /\\ Max \\in Nat /\\ Max > 0\nVARIABLE n\nvars == <<n>>\nInit == n = 0\nIncrement ==\n  /\\ IF Broken THEN n <= Max ELSE n < Max\n  /\\ n' = n + 1\nReset == /\\ n = Max /\\ n' = 0\nNext == Increment \\/ Reset\nSpec == Init /\\ [][Next]_vars\nTypeOK == n \\in Nat\nSafety == n <= Max\nProgress == <>(n = Max)\nFairSpec == Spec /\\ WF_vars(Increment)\n============================================================\n",
+      "constants": "Max = 2",
+      "invariant": "Safety",
+      "configs": {
+        "safe": "CONSTANTS\n  Broken = FALSE\n  Max = 2\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "broken": "CONSTANTS\n  Broken = TRUE\n  Max = 2\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "liveness": "CONSTANTS\n  Broken = FALSE\n  Max = 2\nSPECIFICATION FairSpec\nINVARIANT TypeOK\nINVARIANT Safety\nPROPERTY Progress\n"
+      }
+    },
+    {
+      "id": "02-traffic",
+      "name": "TrafficLight",
+      "title": "One traffic light",
+      "duration": "45–60 minutes",
+      "requires": "Project 01: guards and invariants.",
+      "concept": "Finite enumerations, transition properties and history variables.",
+      "why": "The operating rules are familiar, so attention can move from arithmetic to the difference between a state predicate and a rule about consecutive states.",
+      "goals": [
+        "Represent named states with strings.",
+        "Explain what a history variable records.",
+        "Express an ordering requirement as a state invariant."
+      ],
+      "scenario": "One road signal follows red → green → amber → red. We are checking its controller sequence, not proving road safety.",
+      "assumptions": [
+        "The three labels are abstract controller states; bulbs do not fail.",
+        "One change is atomic. There is no minimum duration for a color.",
+        "No traffic, pedestrian phase or conflicting road is represented."
+      ],
+      "state": [
+        [
+          "color",
+          "red, green or amber; initially red",
+          "The current controller output."
+        ],
+        [
+          "previous",
+          "initially red",
+          "The color before the last actual Next step; stuttering preserves it."
+        ]
+      ],
+      "paper": [
+        "Write the three legal colors and draw the cycle.",
+        "For each edge write a pair (previous, color), starting at (red, red).",
+        "Change amber's successor to green. Identify a rule that rejects this edge even though both labels are legal colors."
+      ],
+      "explain": [
+        "An enumeration is modeled here by a finite set of strings. TypeOK only establishes membership in that set. It cannot tell whether a transition skips a stage.",
+        "previous is an observation device. Every controller step sets previous' = color before setting color' to its successor. It does not alter which color paths are possible. A stale or incorrectly updated history variable can make the property misleading, so it must be updated in every non-stuttering controller action.",
+        "Safety says that whenever the current color is green, previous must be red. It deliberately checks one ordering obligation, not the entire transition relation. The initial value previous = red makes the initial snapshot satisfy the property without inventing a predecessor outside the allowed domain."
+      ],
+      "proof": "Init is red, so the implication is true. The only correct step ending in green starts at red and records red in previous. Steps ending in amber or red satisfy the implication vacuously. Stuttering preserves both variables. This is an inductive argument for the chosen requirement, not an independent proof of every controller design obligation.",
+      "trace": [
+        [
+          "0",
+          "Init",
+          "(previous, color) = (red, red)"
+        ],
+        [
+          "1",
+          "Next",
+          "(red, green)"
+        ],
+        [
+          "2",
+          "Next",
+          "(green, amber)"
+        ],
+        [
+          "3",
+          "Broken Next",
+          "(amber, green); Safety is false"
+        ]
+      ],
+      "diagnosis": "The defective CASE branch maps amber to green. Restore amber → red. Do not repair the property by admitting amber as a permitted predecessor of green unless the intended controller requirements really changed.",
+      "liveness": "Progress is []<> (color = red): the signal returns to red infinitely often. Without fairness, it can stutter at green forever. Weak fairness of Next is sufficient for the correct three-state cycle because Next always changes the state and is continuously enabled. It does not provide a real-time bound on when red appears.",
+      "exercises": [
+        [
+          "Why not check only color ∈ Colors?",
+          "All four colors in the witness are legal labels.",
+          "Domain membership accepts red, green, amber, green. It cannot constrain their order."
+        ],
+        [
+          "Could the invariant miss a red → amber bug?",
+          "Ask whether the forbidden result is green.",
+          "Yes. This property constrains entries to green only. Add a separate requirement for each stage or check the transition relation directly."
+        ],
+        [
+          "What changes when an emergency action sets red from any color?",
+          "Revisit both history and the proof obligations.",
+          "The action must update previous and color atomically. It preserves the chosen green-entry invariant, but timing and the exact cyclic-order requirement need restating."
+        ]
+      ],
+      "finish": "Provide the state-pair trace, explain why the type invariant passes during the failure, and distinguish recurrence from a timing guarantee.",
+      "extension": "Add a second road. Choose a safety invariant forbidding both roads from green simultaneously. Start with a small shared controller before adding independent controllers.",
+      "model": "---------------- MODULE TrafficLight ----------------\nEXTENDS Naturals\nCONSTANTS Broken\nASSUME Broken \\in BOOLEAN\nColors == {\"red\", \"green\", \"amber\"}\nVARIABLES color, previous\nvars == <<color, previous>>\nInit == /\\ color = \"red\" /\\ previous = \"red\"\nNext ==\n  /\\ previous' = color\n  /\\ color' = CASE color = \"red\" -> \"green\"\n                [] color = \"green\" -> \"amber\"\n                [] OTHER -> IF Broken THEN \"green\" ELSE \"red\"\nSpec == Init /\\ [][Next]_vars\nTypeOK == /\\ color \\in Colors /\\ previous \\in Colors\nSafety == (color = \"green\") => (previous = \"red\")\nProgress == []<>(color = \"red\")\nFairSpec == Spec /\\ WF_vars(Next)\n============================================================\n",
+      "constants": "",
+      "invariant": "Safety",
+      "configs": {
+        "safe": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "broken": "CONSTANTS\n  Broken = TRUE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "liveness": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION FairSpec\nINVARIANT TypeOK\nINVARIANT Safety\nPROPERTY Progress\n"
+      }
+    },
+    {
+      "id": "03-door",
+      "name": "Door",
+      "title": "A lockable door",
+      "duration": "50–70 minutes",
+      "requires": "Projects 01–02; Boolean logic.",
+      "concept": "Relational invariants, complete next states and fairness strength.",
+      "why": "Two Booleans have only four combinations, but their relationship encodes a meaningful requirement. This is the smallest useful example of an invariant across multiple variables.",
+      "goals": [
+        "Specify what an action changes and what it leaves unchanged.",
+        "Reason about a forbidden combination of individually valid values.",
+        "Distinguish weak from strong fairness in an adversarial schedule."
+      ],
+      "scenario": "A cupboard door must be closed before its lock engages. Opening requires the lock to be disengaged.",
+      "assumptions": [
+        "The abstract lock and door act reliably and atomically.",
+        "There is no force-opening, mechanical obstruction or sensor lag.",
+        "The state represents the mechanism, not an asynchronously refreshed display."
+      ],
+      "state": [
+        [
+          "open",
+          "Boolean, initially FALSE",
+          "Whether the door is open."
+        ],
+        [
+          "locked",
+          "Boolean, initially TRUE",
+          "Whether the lock is engaged."
+        ]
+      ],
+      "paper": [
+        "List the four Boolean pairs and cross out (open = TRUE, locked = TRUE).",
+        "Draw Unlock, Open, Close and Lock edges between the remaining combinations.",
+        "Make Lock possible while open; draw the newly reachable forbidden combination."
+      ],
+      "explain": [
+        "A legal value for each variable does not imply a legal combination. TypeOK accepts all four pairs; Safety excludes one. This distinction is central to modeling consistency constraints.",
+        "UNCHANGED locked means locked' = locked. It is necessary when Open changes only open. An omitted next-state value does not mean 'leave it alone' in TLA+: it leaves that value unconstrained, and TLC can report an incomplete successor.",
+        "Lock's guard includes ~open in the correct model. The Broken constant removes only that condition; locked still must be FALSE. The explicit IF TRUE branch is a controlled experiment on one assumption rather than a separate unrelated implementation."
+      ],
+      "proof": "Unlock sets locked to FALSE; Close sets open to FALSE. Either action directly prevents the forbidden conjunction. Open requires ~locked and preserves locked. Correct Lock requires ~open and preserves open. Each action preserves Safety from a state satisfying it; Init is closed and locked.",
+      "trace": [
+        [
+          "0",
+          "Init",
+          "open = FALSE, locked = TRUE"
+        ],
+        [
+          "1",
+          "Unlock",
+          "FALSE, FALSE"
+        ],
+        [
+          "2",
+          "Open",
+          "TRUE, FALSE"
+        ],
+        [
+          "3",
+          "Broken Lock",
+          "TRUE, TRUE; Safety is false"
+        ]
+      ],
+      "diagnosis": "Lock must validate that the door is closed at the same atomic boundary that engages the lock. A separate UI check followed later by the locking command would require a more detailed model of intervening door movement.",
+      "liveness": "Progress means eventually open. A scheduler may repeatedly Unlock then Lock and never choose Open. FairSpec combines weak fairness of Unlock with strong fairness of Open. Strong fairness requires Open eventually to occur when it is enabled infinitely often, even if Lock repeatedly disables it. This is a deliberate environmental promise, not a consequence of the safety invariant.",
+      "exercises": [
+        [
+          "Does Open need to set locked' = FALSE explicitly?",
+          "Compare assignment with UNCHANGED under its guard.",
+          "It may, but UNCHANGED locked is sufficient because Open's guard already requires locked = FALSE."
+        ],
+        [
+          "Why is weak fairness of Open insufficient here?",
+          "Consider Unlock, Lock, Unlock, Lock, ...",
+          "Open is enabled repeatedly but never continuously from any point. Weak fairness permits this behavior; strong fairness excludes it."
+        ],
+        [
+          "What does a separate sensor variable add?",
+          "Think about stale readings.",
+          "It exposes a distinction between physical and observed state. Guarding Lock with a stale sensor value may violate physical safety even when the display-based invariant holds."
+        ]
+      ],
+      "finish": "Submit the complete Boolean graph, a preservation argument for each action, and a schedule illustrating the difference between weak and strong fairness.",
+      "extension": "Introduce a sensor that can lag by one action. State clearly which variable the safety requirement concerns; then discover whether the command guard is adequate.",
+      "model": "---------------- MODULE Door ----------------\nEXTENDS Naturals\nCONSTANTS Broken\nASSUME Broken \\in BOOLEAN\nVARIABLES open, locked\nvars == <<open, locked>>\nInit == /\\ open = FALSE /\\ locked = TRUE\nUnlock ==\n  /\\ locked /\\ locked' = FALSE /\\ UNCHANGED open\nOpen ==\n  /\\ ~open /\\ ~locked /\\ open' = TRUE /\\ UNCHANGED locked\nClose ==\n  /\\ open /\\ open' = FALSE /\\ UNCHANGED locked\nLock ==\n  /\\ ~locked\n  /\\ IF Broken THEN TRUE ELSE ~open\n  /\\ locked' = TRUE /\\ UNCHANGED open\nNext == Unlock \\/ Open \\/ Close \\/ Lock\nSpec == Init /\\ [][Next]_vars\nTypeOK == /\\ open \\in BOOLEAN /\\ locked \\in BOOLEAN\nSafety == ~(open /\\ locked)\nProgress == <>open\nFairSpec == Spec /\\ WF_vars(Unlock) /\\ SF_vars(Open)\n============================================================\n",
+      "constants": "",
+      "invariant": "Safety",
+      "configs": {
+        "safe": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "broken": "CONSTANTS\n  Broken = TRUE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "liveness": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION FairSpec\nINVARIANT TypeOK\nINVARIANT Safety\nPROPERTY Progress\n"
+      }
+    },
+    {
+      "id": "04-vending",
+      "name": "Vending",
+      "title": "A one-item vending machine",
+      "duration": "60–75 minutes",
+      "requires": "Projects 01–03; complete next-state descriptions.",
+      "concept": "Atomic multi-variable transitions and conservation laws.",
+      "why": "A physical inventory gives an independent accounting principle. Several updates can look plausible separately while violating one simple equation together.",
+      "goals": [
+        "Distinguish a transition from a sequence of assignments.",
+        "Use a conservation law as a specification requirement.",
+        "Handle a legitimate terminal state deliberately."
+      ],
+      "scenario": "A machine starts with one snack. A customer inserts two coins and buys it. We track inventory and delivery; refunds and restocking are outside this first model.",
+      "assumptions": [
+        "The price is exactly two abstract coin units.",
+        "A purchase exchanges credit for the item in one atomic action.",
+        "The machine never restocks, and the supply consists of one item."
+      ],
+      "state": [
+        [
+          "credit",
+          "0 initially; 0..2",
+          "Current inserted credit."
+        ],
+        [
+          "stock",
+          "1 initially; 0..1",
+          "Items remaining inside."
+        ],
+        [
+          "dispensed",
+          "0 initially; 0..1 in correct behavior",
+          "Items delivered; TypeOK admits 2 to expose accounting errors separately."
+        ]
+      ],
+      "paper": [
+        "Create three columns: credit, stock, dispensed. Start with (0,1,0).",
+        "Apply Insert twice and Buy once, changing all affected columns together.",
+        "After every row calculate stock + dispensed. Then repeat the purchase while deliberately leaving stock unchanged."
+      ],
+      "explain": [
+        "Buy is one relation that simultaneously constrains credit', stock' and dispensed'. TLC does not expose intermediate states between these conjuncts. This atomicity is an assumption about the interface you intend to implement.",
+        "Safety requires stock + dispensed = 1. The equation is independent of the control logic and catches a forgotten debit immediately. Checking dispensed ≤ 1 alone would miss the first faulty purchase: it has delivered only one item while still retaining one in stock.",
+        "Done allows an unchanged step after the snack is gone. It makes successful termination explicit for TLC's deadlock check. A terminal self-loop does not force success, and fairness of Done cannot make a purchase happen. FairSpec therefore names the meaningful Insert and Buy actions."
+      ],
+      "proof": "Insert changes only credit, so it preserves inventory accounting. Correct Buy subtracts one from stock and adds one to dispensed, preserving their sum. Done and stuttering preserve every variable. Init establishes the sum as one. The proof uses the stated atomic boundary; splitting the mechanical actions requires tracking an item in transit.",
+      "trace": [
+        [
+          "0",
+          "Init",
+          "credit=0, stock=1, dispensed=0"
+        ],
+        [
+          "1",
+          "Insert",
+          "1,1,0"
+        ],
+        [
+          "2",
+          "Insert",
+          "2,1,0"
+        ],
+        [
+          "3",
+          "Broken Buy",
+          "0,1,1; inventory sum=2"
+        ]
+      ],
+      "diagnosis": "The broken Buy increments dispensed but preserves stock. Restore stock' = stock - 1. A real machine whose motor and sensor update separately needs a refined model with an in-flight item, rather than pretending the intermediate state cannot occur.",
+      "liveness": "Progress is <> (dispensed = 1). Weak fairness of Insert ensures the credit eventually reaches two while stock remains. Buy then stays enabled until it occurs, and weak fairness of Buy forces it. These assumptions represent an indefinitely cooperative customer and a functioning mechanism; they are not inferred from conservation.",
+      "exercises": [
+        [
+          "Why admit dispensed = 2 in TypeOK?",
+          "Separate plausible storage values from the required equation.",
+          "It lets the conservation invariant identify the intended defect directly. TypeOK describes a finite diagnostic envelope; correct reachable behavior is smaller."
+        ],
+        [
+          "What happens if Buy becomes a debit action followed by a delivery action?",
+          "Evaluate the sum between the actions.",
+          "stock + dispensed temporarily becomes zero. Introduce inFlight and preserve stock + inFlight + dispensed = 1, then add completion assumptions."
+        ],
+        [
+          "Could a broken motor preserve conservation while never serving anyone?",
+          "Use an infinite behavior.",
+          "Yes: a system can stutter forever or leave an item in flight forever. Conservation is a safety requirement, not a delivery guarantee."
+        ]
+      ],
+      "finish": "Show the first accounting violation, write a preservation argument, and explain what the atomic-purchase model omits from a mechanical implementation.",
+      "extension": "Add refund and a cash-reserve variable. Write a separate conservation equation for money; item conservation says nothing about charging the correct price.",
+      "model": "---------------- MODULE Vending ----------------\nEXTENDS Naturals\nCONSTANTS Broken\nASSUME Broken \\in BOOLEAN\nVARIABLES credit, stock, dispensed\nvars == <<credit, stock, dispensed>>\nInit == /\\ credit = 0 /\\ stock = 1 /\\ dispensed = 0\nInsert ==\n  /\\ stock = 1 /\\ credit < 2\n  /\\ credit' = credit + 1\n  /\\ UNCHANGED <<stock, dispensed>>\nBuy ==\n  /\\ credit = 2 /\\ stock = 1 /\\ dispensed < 2\n  /\\ credit' = 0\n  /\\ stock' = IF Broken THEN stock ELSE stock - 1\n  /\\ dispensed' = dispensed + 1\nDone == /\\ stock = 0 /\\ UNCHANGED vars\nNext == Insert \\/ Buy \\/ Done\nSpec == Init /\\ [][Next]_vars\nTypeOK ==\n  /\\ credit \\in 0..2 /\\ stock \\in 0..1 /\\ dispensed \\in 0..2\nSafety == stock + dispensed = 1\nProgress == <>(dispensed = 1)\nFairSpec == Spec /\\ WF_vars(Insert) /\\ WF_vars(Buy)\n============================================================\n",
+      "constants": "",
+      "invariant": "Safety",
+      "configs": {
+        "safe": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "broken": "CONSTANTS\n  Broken = TRUE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "liveness": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION FairSpec\nINVARIANT TypeOK\nINVARIANT Safety\nPROPERTY Progress\n"
+      }
+    },
+    {
+      "id": "05-seat",
+      "name": "LastSeat",
+      "title": "The last seat",
+      "duration": "60–80 minutes",
+      "requires": "The preceding lessons; basic set notation is introduced here.",
+      "concept": "Sets, parameterized actions, quantification and individual fairness.",
+      "why": "Only three states are reachable in the correct model, but the model introduces reusable ways to describe several participants without copying their code.",
+      "goals": [
+        "Read membership, union, set difference and cardinality.",
+        "Understand existential choice of a participant in Next.",
+        "Distinguish global activity from a guarantee for each participant."
+      ],
+      "scenario": "Two customers A and B compete for the final seat in a cinema. A reservation is one atomic operation; there is no payment or expiration yet.",
+      "assumptions": [
+        "The customer set is exactly {A,B}; strings represent abstract identities.",
+        "Reservation checks and updates happen atomically at the booking authority.",
+        "Customers may cancel repeatedly; no FIFO ordering is promised."
+      ],
+      "state": [
+        [
+          "reserved",
+          "{} initially; a subset of Customers",
+          "The set of current reservation holders."
+        ],
+        [
+          "Customers",
+          "{A,B}",
+          "A fixed finite set, defined as an operator rather than a variable."
+        ]
+      ],
+      "paper": [
+        "Draw states {}, {A}, {B}; add each customer's reservation and cancellation arrows.",
+        "Make reservation require only that the requester is not already present.",
+        "Draw the additional state {A,B} and identify which action first admits it."
+      ],
+      "explain": [
+        "SUBSET Customers denotes the set of all subsets of Customers. Thus reserved ∈ SUBSET Customers is a type predicate. Cardinality(reserved) ≤ 1 is the separate exclusivity requirement.",
+        "Reserve(c) is one operator parameterized by a customer. The existential quantifier in Next means there exists a customer whose Reserve or Cancel action can be taken. It does not mean both customers move together.",
+        "The correct guard reserved = {} belongs inside the same atomic action as the insertion. Reading availability in a webpage and later submitting an unconditional write is a different protocol. Project 08 will deliberately split the check and acquisition to expose that race."
+      ],
+      "proof": "Init has cardinality zero. Reserve adds one element only to an empty set, giving cardinality one. Cancel removes an element and cannot increase cardinality. Stuttering preserves the set. The invariant is inductive for this guarded atomic operation.",
+      "trace": [
+        [
+          "0",
+          "Init",
+          "reserved = {}"
+        ],
+        [
+          "1",
+          "Reserve(A)",
+          "reserved = {A}"
+        ],
+        [
+          "2",
+          "Broken Reserve(B)",
+          "reserved = {A,B}; cardinality=2"
+        ]
+      ],
+      "diagnosis": "The broken guard checks whether the requester already holds the seat, not whether anybody holds it. Restore the empty-set guard. Keeping one set entry per customer does not enforce a global capacity of one.",
+      "liveness": "Progress requires every customer to hold a reservation infinitely often. FairSpec assumes strong fairness for each Reserve(c) and weak fairness for each Cancel(c). Cancellations eventually release a held seat; a persistently waiting customer repeatedly becomes eligible. Strong fairness prevents always choosing the other customer whenever the seat is free. These fairness promises are stronger than ordinary mutual exclusion.",
+      "exercises": [
+        [
+          "How many subsets pass TypeOK and how many pass Safety?",
+          "Enumerate the power set.",
+          "Four subsets pass TypeOK: {}, {A}, {B}, {A,B}. Only the first three pass Safety."
+        ],
+        [
+          "Does fairness of the disjunction Reserve(A) ∨ Reserve(B) prevent B from starving?",
+          "Construct a repeated A-only schedule.",
+          "No. Reserve(A), Cancel(A), Reserve(A), Cancel(A), ... can keep the disjunction active while B never succeeds."
+        ],
+        [
+          "How would capacity two change the invariant and guard?",
+          "Keep the requirement independent of the transition.",
+          "Use Cardinality(reserved) ≤ Capacity and guard Cardinality(reserved) < Capacity, also excluding a customer already present. A larger customer set is needed for a useful capacity-two failure."
+        ]
+      ],
+      "finish": "Give the complete reachable-set graph and the A-only starvation behavior. Explain which property each counterexample addresses.",
+      "extension": "Add a FIFO waiting sequence and specify eventual service under cancellation assumptions. This replaces a strong scheduler promise with a protocol that records waiting order.",
+      "model": "---------------- MODULE LastSeat ----------------\nEXTENDS Naturals, FiniteSets\nCONSTANTS Broken\nASSUME Broken \\in BOOLEAN\nCustomers == {\"A\", \"B\"}\nVARIABLE reserved\nvars == <<reserved>>\nInit == reserved = {}\nReserve(c) ==\n  /\\ IF Broken THEN c \\notin reserved ELSE reserved = {}\n  /\\ reserved' = reserved \\cup {c}\nCancel(c) ==\n  /\\ c \\in reserved /\\ reserved' = reserved \\ {c}\nNext == \\E c \\in Customers : Reserve(c) \\/ Cancel(c)\nSpec == Init /\\ [][Next]_vars\nTypeOK == reserved \\in SUBSET Customers\nSafety == Cardinality(reserved) <= 1\nProgress == \\A c \\in Customers : []<>(c \\in reserved)\nFairSpec ==\n  /\\ Spec\n  /\\ \\A c \\in Customers : SF_vars(Reserve(c)) /\\ WF_vars(Cancel(c))\n============================================================\n",
+      "constants": "",
+      "invariant": "Safety",
+      "configs": {
+        "safe": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "broken": "CONSTANTS\n  Broken = TRUE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "liveness": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION FairSpec\nINVARIANT TypeOK\nINVARIANT Safety\nPROPERTY Progress\n"
+      }
+    },
+    {
+      "id": "06-fifo",
+      "name": "TinyFIFO",
+      "title": "A tiny FIFO queue",
+      "duration": "75–100 minutes",
+      "requires": "Parameterized actions and invariants; sequences are introduced here.",
+      "concept": "Sequences, bounded workloads, history and order preservation.",
+      "why": "Two jobs are enough to distinguish FIFO from LIFO. A fixed workload gives a small, finite experiment while allowing every producer/consumer interleaving.",
+      "goals": [
+        "Read sequence operations and one-based indexing.",
+        "Separate the input position, pending queue and completed output.",
+        "Use an independent observable property to detect the wrong removal policy."
+      ],
+      "scenario": "A printer receives A before B. Jobs can arrive and be printed in interleaved steps, but printed output must respect input order.",
+      "assumptions": [
+        "Input is exactly ⟨A,B⟩; capacity is two.",
+        "Enqueue and dequeue each occur atomically.",
+        "Jobs are distinct, never dropped, and not retried in this model."
+      ],
+      "state": [
+        [
+          "q",
+          "empty sequence initially",
+          "Pending jobs in arrival order."
+        ],
+        [
+          "next",
+          "1 initially; 1..3",
+          "Index of the next input item; 3 means both were submitted."
+        ],
+        [
+          "output",
+          "empty sequence initially",
+          "An observation history of printed jobs."
+        ]
+      ],
+      "paper": [
+        "List schedules Enqueue(A), Dequeue(A), Enqueue(B), Dequeue(B) and Enqueue(A), Enqueue(B), Dequeue(A), Dequeue(B).",
+        "Record q, next and output after each action.",
+        "For the second schedule, take the last waiting element first and evaluate the prefix requirement."
+      ],
+      "explain": [
+        "Sequences use one-based indexing: q[1] is the head. Append(q,x) adds at the end, Head(q) reads the first element and Tail(q) removes it. Len reports length. The guard Len(q) > 0 prevents undefined reads.",
+        "TypeOK uses BoundedSeq, the union of function sets for lengths zero through two. A TLA+ sequence is a function whose domain is 1..length. This finite envelope avoids the unbounded set of all sequences when enumerating the state space.",
+        "Safety says output equals the prefix of Input of the same length. It captures the expected observation without reusing the implementation's dequeue rule. The history is bounded because there are only two distinct arrivals. Done provides an explicit terminal self-loop once printing completes."
+      ],
+      "proof": "Enqueue appends only the next input item and advances next. Correct dequeue removes the oldest pending item and appends it to output. A useful strengthening is output concatenated with q equals the already-enqueued prefix of Input. Together with the index bounds, that stronger invariant implies the observable prefix property. Safety alone may be insufficient as an induction hypothesis over arbitrary unreachable states.",
+      "trace": [
+        [
+          "0",
+          "Init",
+          "q=⟨⟩, next=1, output=⟨⟩"
+        ],
+        [
+          "1",
+          "Enqueue",
+          "q=⟨A⟩, next=2, output=⟨⟩"
+        ],
+        [
+          "2",
+          "Enqueue",
+          "q=⟨A,B⟩, next=3, output=⟨⟩"
+        ],
+        [
+          "3",
+          "Broken Dequeue",
+          "q=⟨A⟩, output=⟨B⟩; not a prefix"
+        ]
+      ],
+      "diagnosis": "The defective action uses q[Len(q)] and removes the suffix element, implementing LIFO. Restore Head and Tail. A test that never lets two jobs accumulate will not distinguish the two policies.",
+      "liveness": "Progress is <> (output = Input). FairSpec gives weak fairness to Enqueue and Dequeue. With finite input and capacity two, a pending producer eventually submits and a nonempty queue eventually drains. The terminal self-loop does not itself establish completion. Removing producer fairness permits the environment never to submit the second job.",
+      "exercises": [
+        [
+          "What strengthening helps prove the prefix property inductively?",
+          "Account for every submitted job.",
+          "output concatenated with q equals SubSeq(Input,1,next-1), with appropriate bounds. It records the exact split between processed and pending work."
+        ],
+        [
+          "Why not type q as Seq(Jobs) and assume TLC will enumerate it?",
+          "Seq includes arbitrary finite lengths.",
+          "Seq(Jobs) is infinite. The specification needs finite reachable behavior; an explicitly bounded sequence domain is also easier to inspect."
+        ],
+        [
+          "Would replacing two distinct jobs by two identical labels catch the LIFO defect?",
+          "Compare observable output sequences.",
+          "No. Reversing identical labels is observationally invisible. Distinct model values matter when testing order."
+        ]
+      ],
+      "finish": "Trace two different correct interleavings, reproduce the LIFO witness and explain the stronger accounting invariant.",
+      "extension": "Add capacity one and show why the LIFO defect becomes unobservable. Then extend to three distinct jobs and compare the state counts without claiming a general proof from either run.",
+      "model": "---------------- MODULE TinyFIFO ----------------\nEXTENDS Naturals, Sequences\nCONSTANTS Broken\nASSUME Broken \\in BOOLEAN\nInput == <<\"A\", \"B\">>\nJobs == {\"A\", \"B\"}\nBoundedSeq == UNION {[1..k -> Jobs] : k \\in 0..2}\nVARIABLES q, next, output\nvars == <<q, next, output>>\nInit == /\\ q = <<>> /\\ next = 1 /\\ output = <<>>\nEnqueue ==\n  /\\ next <= 2 /\\ Len(q) < 2\n  /\\ q' = Append(q, Input[next])\n  /\\ next' = next + 1\n  /\\ UNCHANGED output\nDequeue ==\n  /\\ Len(q) > 0\n  /\\ output' = Append(output, IF Broken THEN q[Len(q)] ELSE Head(q))\n  /\\ q' = IF Broken THEN SubSeq(q, 1, Len(q) - 1) ELSE Tail(q)\n  /\\ UNCHANGED next\nDone == /\\ output = Input /\\ UNCHANGED vars\nNext == Enqueue \\/ Dequeue \\/ Done\nSpec == Init /\\ [][Next]_vars\nTypeOK == /\\ q \\in BoundedSeq /\\ output \\in BoundedSeq /\\ next \\in 1..3\nSafety == output = SubSeq(Input, 1, Len(output))\nProgress == <>(output = Input)\nFairSpec == Spec /\\ WF_vars(Enqueue) /\\ WF_vars(Dequeue)\n============================================================\n",
+      "constants": "",
+      "invariant": "Safety",
+      "configs": {
+        "safe": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "broken": "CONSTANTS\n  Broken = TRUE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "liveness": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION FairSpec\nINVARIANT TypeOK\nINVARIANT Safety\nPROPERTY Progress\n"
+      }
+    },
+    {
+      "id": "07-wallets",
+      "name": "Wallets",
+      "title": "Two toy wallets",
+      "duration": "75–100 minutes",
+      "requires": "Conservation and finite-state reasoning from projects 04–06.",
+      "concept": "Conservation, atomicity, nondeterminism and environmental restrictions.",
+      "why": "A quantity that should remain constant gives a concise design obligation. The same model also shows why fairness cannot defeat an adversary that is allowed to undo progress.",
+      "goals": [
+        "Derive a conserved quantity and its preservation equation.",
+        "Distinguish atomic transfer from a two-stage protocol.",
+        "State a progress restriction explicitly in a specification."
+      ],
+      "scenario": "Four toy tokens are split between two wallets. Either wallet may transfer one token to the other. These are counters, not real financial accounts.",
+      "assumptions": [
+        "There are no fees, token creation, token destruction or third wallet.",
+        "A transfer is atomic at the modeled authority.",
+        "The safety experiment allows both directions; the progress experiment intentionally permits only A-to-B transfers."
+      ],
+      "state": [
+        [
+          "a",
+          "2 initially; a natural number",
+          "Tokens in wallet A."
+        ],
+        [
+          "b",
+          "2 initially; a natural number",
+          "Tokens in wallet B."
+        ],
+        [
+          "Total",
+          "4",
+          "The fixed initial supply, defined in the module."
+        ]
+      ],
+      "paper": [
+        "List (a,b) = (0,4), (1,3), (2,2), (3,1), (4,0). Connect adjacent pairs with directed transfers.",
+        "For an A-to-B transfer, calculate (a−1)+(b+1).",
+        "Credit B while leaving A unchanged. Observe the supply increase after just one step."
+      ],
+      "explain": [
+        "TransferAB requires a > 0 and simultaneously sets a' and b'. Naturals supplies subtraction; the guard prevents overdrawing. TypeOK deliberately states only natural-number domains. Because the correct actions preserve a + b = Total, only five balance pairs are reachable from Init.",
+        "The broken experiment is still small because TLC stops at the first invariant violation. Without Safety and with the broken rule, B could grow without bound; a finite successful exploration must never be inferred from the apparent smallness of the initial values.",
+        "FairSpec is a restricted behavior specification: it retains Init but allows only TransferAB and stuttering, with weak fairness of TransferAB. DrainNext adds an explicit unchanged action at a = 0, so TLC recognizes successful completion rather than reporting a terminal deadlock. The removal of TransferBA is visible in the formula, making the environmental restriction reviewable."
+      ],
+      "proof": "Init establishes a+b=Total. For TransferAB, a'+b'=(a−1)+(b+1)=a+b. The mirror calculation handles TransferBA. Stuttering preserves the sum. Nonnegativity and fixed Total imply a finite set of balance pairs, providing a useful connection between an invariant and the size of the correct reachable state space.",
+      "trace": [
+        [
+          "0",
+          "Init",
+          "a=2, b=2; sum=4"
+        ],
+        [
+          "1",
+          "Broken TransferAB",
+          "a=2, b=3; sum=5"
+        ]
+      ],
+      "diagnosis": "The broken transfer creates a token by failing to debit A. Restore the decrement. If an implementation cannot update both accounts atomically, introduce an in-flight transfer record and formulate conservation over wallets plus outstanding transfers.",
+      "liveness": "Progress means eventually b = Total. It is false under arbitrary bidirectional transfers: AB, BA, AB, BA can run forever. Even fair AB and fair BA do not forbid that execution. In FairSpec, BA is disabled by the specification and each AB step decreases the nonnegative ranking function a. Weak fairness then forces the finite descent to zero.",
+      "exercises": [
+        [
+          "Why does fair activity fail to imply accumulation in B?",
+          "An action can undo another action's effect.",
+          "A schedule alternating AB and BA services both directions forever while returning to (2,2). Fairness concerns occurrence, not net progress."
+        ],
+        [
+          "What quantity is conserved in a two-stage transfer?",
+          "Include the resource between debit and credit.",
+          "a + b + inFlight = Total, where inFlight records debited but not yet credited tokens. It also needs a separate eventual-credit property."
+        ],
+        [
+          "Does a successful run at Total=4 prove conservation for all supplies?",
+          "Compare the finite result to the algebraic proof.",
+          "No. The run checks the chosen initial instance. The action-preservation algebra can support a general proof if its assumptions are discharged."
+        ]
+      ],
+      "finish": "Provide the transfer graph, the algebraic preservation proof and an infinite counterbehavior to the unrestricted progress claim.",
+      "extension": "Add transaction IDs and retry a credit operation after a lost reply. Relate the resulting duplication risk to project 10.",
+      "model": "---------------- MODULE Wallets ----------------\nEXTENDS Naturals\nCONSTANTS Broken\nASSUME Broken \\in BOOLEAN\nTotal == 4\nVARIABLES a, b\nvars == <<a, b>>\nInit == /\\ a = 2 /\\ b = 2\nTransferAB ==\n  /\\ a > 0\n  /\\ a' = IF Broken THEN a ELSE a - 1\n  /\\ b' = b + 1\nTransferBA ==\n  /\\ b > 0 /\\ b' = b - 1 /\\ a' = a + 1\nNext == TransferAB \\/ TransferBA\nSpec == Init /\\ [][Next]_vars\nTypeOK == /\\ a \\in Nat /\\ b \\in Nat\nSafety == a + b = Total\nProgress == <>(b = Total)\nDrainNext == TransferAB \\/ (a = 0 /\\ UNCHANGED vars)\nFairSpec == Init /\\ [][DrainNext]_vars /\\ WF_vars(TransferAB)\n============================================================\n",
+      "constants": "",
+      "invariant": "Safety",
+      "configs": {
+        "safe": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "broken": "CONSTANTS\n  Broken = TRUE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "liveness": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION FairSpec\nINVARIANT TypeOK\nINVARIANT Safety\nPROPERTY Progress\n"
+      }
+    },
+    {
+      "id": "08-mutex",
+      "name": "SharedTool",
+      "title": "Two people, one shared tool",
+      "duration": "90–120 minutes",
+      "requires": "Parameterized actions, functions and fairness.",
+      "concept": "Interleavings, control state, mutual exclusion and starvation.",
+      "why": "A short interleaving defeats a design that sounds correct when one worker's routine is read alone. It makes the atomic boundary visible.",
+      "goals": [
+        "Represent each worker's program location with a finite function.",
+        "Separate checking availability from acquiring the resource.",
+        "Distinguish mutual exclusion from starvation freedom."
+      ],
+      "scenario": "Workers A and B share one drill. Each checks availability, gets ready, enters the work area, then leaves.",
+      "assumptions": [
+        "There are exactly two workers, and each is sequential.",
+        "busy is one shared authoritative flag, not a cached copy.",
+        "A worker using the drill eventually leaves only when the fairness configuration assumes it."
+      ],
+      "state": [
+        [
+          "busy",
+          "FALSE initially",
+          "Whether the shared drill is held."
+        ],
+        [
+          "pc",
+          "function from Workers to {idle,ready,using}",
+          "Each worker's control location; initially every entry is idle."
+        ]
+      ],
+      "paper": [
+        "Write one row per worker and put both at idle with busy=FALSE.",
+        "Perform Check(A), Check(B). Both workers can become ready before either enters.",
+        "Let A enter, then try B. Decide whether Enter validates the current flag or trusts the earlier observation."
+      ],
+      "explain": [
+        "[w ∈ Workers |-> \"idle\"] constructs a function; pc[w] reads one entry. EXCEPT ![w] = \"ready\" makes a new function differing at that entry. UNCHANGED preserves the other state variables.",
+        "A control location captures what a worker is permitted to do next. The two Checks can both succeed because neither acquires the drill. Correct Enter therefore performs a fresh guard ~busy and sets busy' = TRUE in the same atomic action.",
+        "Safety counts the workers at using. busy alone is not a proof of exclusivity: a Boolean cannot represent two holders. An additional useful relation is busy iff at least one worker is using. The chosen invariant observes holders independently of the flag."
+      ],
+      "proof": "Init has zero users. Check changes no holder. Correct Enter requires busy=FALSE; the strengthening busy iff someone is using establishes there are no current users before acquisition. Enter adds exactly its worker and sets busy. Leave removes the unique user and clears busy. Mutual exclusion and the flag/holder relation should be proved together; Safety alone is not a sufficiently informative induction hypothesis.",
+      "trace": [
+        [
+          "0",
+          "Init",
+          "busy=FALSE, pc[A]=idle, pc[B]=idle"
+        ],
+        [
+          "1",
+          "Check(A)",
+          "A=ready, B=idle"
+        ],
+        [
+          "2",
+          "Check(B)",
+          "A=ready, B=ready"
+        ],
+        [
+          "3",
+          "Enter(A)",
+          "busy=TRUE, A=using, B=ready"
+        ],
+        [
+          "4",
+          "Broken Enter(B)",
+          "busy=TRUE, A=using, B=using"
+        ]
+      ],
+      "diagnosis": "The broken Enter trusts an earlier check while another worker may acquire in between. Restore the fresh atomic test-and-acquire operation. Removing the preliminary Check also works if Enter atomically moves idle directly to using, but it is a different control-state design.",
+      "liveness": "Progress requires every worker to enter using infinitely often. FairSpec assumes strong fairness of each worker's Check and Enter, plus weak fairness of Leave. Ready workers may become eligible only intermittently as others release and reacquire, so weak fairness of Enter alone can permit starvation. The fair scheduler assumptions are educational stand-ins for an actual fair admission protocol.",
+      "exercises": [
+        [
+          "Could busy=TRUE be the safety invariant?",
+          "It says nothing about how many users hold the resource.",
+          "No. Both workers can be using while the flag is TRUE. Count or identify holders independently."
+        ],
+        [
+          "Why is one worker insufficient to expose the bug?",
+          "Identify the event between check and entry.",
+          "No competing acquisition can intervene. Two is the smallest useful population for this race."
+        ],
+        [
+          "How can the protocol reduce reliance on strong scheduler fairness?",
+          "Record admission order rather than hoping for it.",
+          "Introduce a ticket or FIFO waiting queue, prove that admission respects it, and state the remaining scheduling and release assumptions."
+        ]
+      ],
+      "finish": "Reproduce the four-action race, show the repaired Enter boundary, and give separate statements for exclusion and starvation freedom.",
+      "extension": "Model an owner identity instead of a Boolean and consider crashes while holding the drill. A timeout reintroduces the stale-owner issue in project 09.",
+      "model": "---------------- MODULE SharedTool ----------------\nEXTENDS Naturals, FiniteSets\nCONSTANTS Broken\nASSUME Broken \\in BOOLEAN\nWorkers == {\"A\", \"B\"}\nLocations == {\"idle\", \"ready\", \"using\"}\nVARIABLES busy, pc\nvars == <<busy, pc>>\nInit == /\\ busy = FALSE /\\ pc = [w \\in Workers |-> \"idle\"]\nCheck(w) ==\n  /\\ pc[w] = \"idle\" /\\ ~busy\n  /\\ pc' = [pc EXCEPT ![w] = \"ready\"]\n  /\\ UNCHANGED busy\nEnter(w) ==\n  /\\ pc[w] = \"ready\"\n  /\\ IF Broken THEN TRUE ELSE ~busy\n  /\\ pc' = [pc EXCEPT ![w] = \"using\"]\n  /\\ busy' = TRUE\nLeave(w) ==\n  /\\ pc[w] = \"using\"\n  /\\ pc' = [pc EXCEPT ![w] = \"idle\"]\n  /\\ busy' = FALSE\nNext == \\E w \\in Workers : Check(w) \\/ Enter(w) \\/ Leave(w)\nSpec == Init /\\ [][Next]_vars\nTypeOK == /\\ busy \\in BOOLEAN /\\ pc \\in [Workers -> Locations]\nSafety == Cardinality({w \\in Workers : pc[w] = \"using\"}) <= 1\nProgress == \\A w \\in Workers : []<>(pc[w] = \"using\")\nFairSpec ==\n  /\\ Spec\n  /\\ \\A w \\in Workers :\n       SF_vars(Check(w)) /\\ SF_vars(Enter(w)) /\\ WF_vars(Leave(w))\n============================================================\n",
+      "constants": "",
+      "invariant": "Safety",
+      "configs": {
+        "safe": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "broken": "CONSTANTS\n  Broken = TRUE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "liveness": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION FairSpec\nINVARIANT TypeOK\nINVARIANT Safety\nPROPERTY Progress\n"
+      }
+    },
+    {
+      "id": "09-retry",
+      "name": "RetryQueue",
+      "title": "Two-worker render queue with one retry",
+      "duration": "120–150 minutes",
+      "requires": "Projects 01–08; pairs and function updates.",
+      "concept": "Leases, epochs, history, fencing and bounded termination.",
+      "why": "The prior lessons now combine into a small distributed protocol: an expired permission can coexist with a worker that still believes it is valid.",
+      "goals": [
+        "Model a timeout without pretending it stops a worker.",
+        "Separate one accepted result from one execution of an external effect.",
+        "State a bounded progress guarantee that includes terminal failure."
+      ],
+      "scenario": "A render job is claimed by A, whose lease expires. B retries. A may later submit its old result. The queue must accept at most one authoritative result and reject stale authority.",
+      "assumptions": [
+        "One job, workers {A,B}, at most two claims; epoch never wraps.",
+        "Claim and result acceptance are atomic operations at one queue authority.",
+        "Timeout is nondeterministic; it abstracts elapsed time without modeling a clock.",
+        "Workers can retain old tickets after expiry. Result blobs and external services are outside the acceptance model."
+      ],
+      "state": [
+        [
+          "phase",
+          "queued initially; queued/running/done/failed",
+          "The queue's lifecycle state."
+        ],
+        [
+          "owner and epoch",
+          "none and 0 initially",
+          "Current authority and monotonically increasing attempt number."
+        ],
+        [
+          "ticket",
+          "function Workers → 0..2, initially all zero",
+          "Each worker's remembered attempt; zero means none."
+        ],
+        [
+          "commits",
+          "empty set of worker/epoch pairs",
+          "Acceptance history used to detect duplicate commits."
+        ],
+        [
+          "stale",
+          "FALSE initially",
+          "Observation flag recording any acceptance without current authority."
+        ]
+      ],
+      "paper": [
+        "Claim with A: running, owner A, epoch 1; preserve ticket[A]=1 on a separate slip.",
+        "Expire the lease and claim with B: owner B, epoch 2; A keeps its slip.",
+        "Commit B, then let A submit. Separately trace two expiries and the final GiveUp action."
+      ],
+      "explain": [
+        "Expire changes the queue's belief, not the remote worker's process. Clearing A's ticket on expiry would remove the very stale-worker behavior we need to examine. The model retains the ticket until that worker commits.",
+        "A result is accepted only while running, by the recorded owner, with a ticket matching epoch, and with no earlier commit. These guards and the history update occur in one Commit action. A check followed by an unrelated later write would expose another interleaving.",
+        "GiveUp makes exhausted retries explicit: when the job is queued at epoch two, it enters failed. Finish gives done/failed an explicit self-loop. This avoids quietly disabling deadlock checking to conceal a stuck exhausted-budget state."
+      ],
+      "proof": "Claims increase epoch at most to two and establish the owner/ticket relation for the new attempt. Expiry invalidates authority by leaving running. Correct Commit requires fresh authority and empty commits, then adds one record and enters done. No correct action leaves done or failed, so later commits are disabled. stale never becomes TRUE because each accepted commit satisfies the authority predicate.",
+      "trace": [
+        [
+          "0",
+          "Init",
+          "queued, epoch=0, commits={}"
+        ],
+        [
+          "1",
+          "Claim(A)",
+          "running, owner=A, epoch=1, ticket[A]=1"
+        ],
+        [
+          "2",
+          "Expire",
+          "queued, owner=none; ticket[A] still 1"
+        ],
+        [
+          "3",
+          "Claim(B)",
+          "running, owner=B, epoch=2, ticket[B]=2"
+        ],
+        [
+          "4",
+          "Commit(B)",
+          "done; commits={⟨B,2⟩}"
+        ],
+        [
+          "5",
+          "Broken Commit(A)",
+          "commits={⟨B,2⟩,⟨A,1⟩}; two accepted results"
+        ]
+      ],
+      "diagnosis": "The broken mode accepts any positive ticket. The broken configuration intentionally checks AtMostOne rather than the earlier stale flag so TLC explores until a duplicate acceptance. If you also check NoStale, a shorter trace can fail immediately after the first expiry. Both are valid discoveries of distinct requirements.",
+      "liveness": "Progress is eventually done or failed. FairSpec weakly fairly schedules some Claim, some Resolve (Expire or Commit), and GiveUp. While running, Resolve remains enabled; after each expiry either a further claim occurs or the exhausted budget enables GiveUp. With at most two claims, the system reaches an outcome. This does not promise successful rendering: failures remain allowed.",
+      "exercises": [
+        [
+          "Why does one commit not imply one render execution?",
+          "Locate CPU work and uploads in the state variables.",
+          "Neither is modeled. Both workers may render and upload blobs; commits records only the queue's accepted authoritative result pointer."
+        ],
+        [
+          "What happens if epochs wrap from 2 back to 1?",
+          "Compare a delayed ticket 1 with the new current epoch.",
+          "An old ticket can become indistinguishable from fresh authority. A larger bounded model or explicit incarnation identifier is needed; this model assumes no wraparound."
+        ],
+        [
+          "Why is fairness of Resolve weaker than fairness of Commit?",
+          "Resolve can always choose expiry.",
+          "The progress proof promises an outcome, including failed. It permits all attempted workers to expire and never requires a successful commit."
+        ]
+      ],
+      "finish": "Provide both the stale-authority and duplicate-acceptance traces, a repaired authority predicate, and a termination argument whose outcome includes failure.",
+      "extension": "Split DoEffect from Commit and model an upload or email. Add durable logical-job-ID deduplication at the effect service if a one-effect requirement is intended; queue fencing alone is insufficient.",
+      "model": "---------------- MODULE RetryQueue ----------------\nEXTENDS Naturals, FiniteSets\nCONSTANTS Broken\nASSUME Broken \\in BOOLEAN\nWorkers == {\"A\", \"B\"}\nNoOwner == \"none\"\nVARIABLES phase, owner, epoch, ticket, commits, stale\nvars == <<phase, owner, epoch, ticket, commits, stale>>\nInit ==\n  /\\ phase = \"queued\" /\\ owner = NoOwner /\\ epoch = 0\n  /\\ ticket = [w \\in Workers |-> 0] /\\ commits = {} /\\ stale = FALSE\nClaim(w) ==\n  /\\ phase = \"queued\" /\\ epoch < 2 /\\ ticket[w] = 0\n  /\\ phase' = \"running\" /\\ owner' = w /\\ epoch' = epoch + 1\n  /\\ ticket' = [ticket EXCEPT ![w] = epoch + 1]\n  /\\ UNCHANGED <<commits, stale>>\nExpire ==\n  /\\ phase = \"running\" /\\ phase' = \"queued\" /\\ owner' = NoOwner\n  /\\ UNCHANGED <<epoch, ticket, commits, stale>>\nAuthority(w) ==\n  /\\ phase = \"running\" /\\ owner = w /\\ ticket[w] = epoch\nCommit(w) ==\n  /\\ ticket[w] > 0\n  /\\ IF Broken THEN TRUE ELSE (Authority(w) /\\ commits = {})\n  /\\ commits' = commits \\cup {<<w, ticket[w]>>}\n  /\\ stale' = (stale \\/ ~Authority(w))\n  /\\ phase' = \"done\" /\\ owner' = NoOwner\n  /\\ ticket' = [ticket EXCEPT ![w] = 0]\n  /\\ UNCHANGED epoch\nGiveUp ==\n  /\\ phase = \"queued\" /\\ epoch = 2\n  /\\ phase' = \"failed\" /\\ UNCHANGED <<owner, epoch, ticket, commits, stale>>\nFinish == /\\ phase \\in {\"done\", \"failed\"} /\\ UNCHANGED vars\nClaimAny == \\E w \\in Workers : Claim(w)\nCommitAny == \\E w \\in Workers : Commit(w)\nResolve == Expire \\/ CommitAny\nNext == ClaimAny \\/ Resolve \\/ GiveUp \\/ Finish\nSpec == Init /\\ [][Next]_vars\nTypeOK ==\n  /\\ phase \\in {\"queued\", \"running\", \"done\", \"failed\"}\n  /\\ owner \\in (Workers \\cup {NoOwner}) /\\ epoch \\in 0..2\n  /\\ ticket \\in [Workers -> 0..2]\n  /\\ commits \\subseteq (Workers \\X (1..2)) /\\ stale \\in BOOLEAN\nAtMostOne == Cardinality(commits) <= 1\nNoStale == ~stale\nSafety == AtMostOne /\\ NoStale\nProgress == <>(phase \\in {\"done\", \"failed\"})\nFairSpec ==\n  /\\ Spec /\\ WF_vars(ClaimAny) /\\ WF_vars(Resolve) /\\ WF_vars(GiveUp)\n============================================================\n",
+      "constants": "",
+      "invariant": "Safety",
+      "brokenInvariant": "AtMostOne",
+      "configs": {
+        "safe": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "broken": "CONSTANTS\n  Broken = TRUE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT AtMostOne\n",
+        "liveness": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION FairSpec\nINVARIANT TypeOK\nINVARIANT Safety\nPROPERTY Progress\n"
+      }
+    },
+    {
+      "id": "10-message",
+      "name": "LostAck",
+      "title": "A message and a lost acknowledgement",
+      "duration": "100–140 minutes",
+      "requires": "Project 09; protocol boundaries and history.",
+      "concept": "At-most-once delivery, retries, receiver memory and acknowledgement loss.",
+      "why": "A five-action trace explains a widely encountered failure without large networks. It forces the claimed guarantee to name the authority that actually performs the effect.",
+      "goals": [
+        "Separate transmission, application delivery and acknowledgement.",
+        "Design receiver-side deduplication state.",
+        "Identify what durability and atomicity the repair assumes."
+      ],
+      "scenario": "A sender transmits one logical message. The receiver performs an application delivery and acknowledges it. If the acknowledgement is lost, the sender may retry the same message.",
+      "assumptions": [
+        "One fixed logical message ID and at most two transmissions.",
+        "wire is a single-slot abstract channel; Receive consumes its content.",
+        "Only acknowledgements are lost; data messages are not lost in this first model.",
+        "Receiver deduplication and application delivery are atomic and durable within this abstract model; crashes are omitted."
+      ],
+      "state": [
+        [
+          "sent",
+          "0 initially; 0..2",
+          "Number of wire transmissions, bounded for checking."
+        ],
+        [
+          "wire and ack",
+          "FALSE initially",
+          "Whether a data copy or acknowledgement is present."
+        ],
+        [
+          "seen",
+          "FALSE initially",
+          "Receiver memory for this one logical message ID."
+        ],
+        [
+          "delivered",
+          "0 initially; 0..2",
+          "Application delivery count, distinct from transmission count."
+        ]
+      ],
+      "paper": [
+        "Record Send, Receive: sent=1, delivered=1, seen=TRUE, ack=TRUE.",
+        "Apply LoseAck, then Send and Receive again.",
+        "Compare incrementing delivered on every Receive with incrementing only when seen is FALSE."
+      ],
+      "explain": [
+        "wire is not an application delivery. It represents a copy in transit, while delivered counts completed effects at the receiver's modeled boundary. Multiple Sends can legitimately coexist with one delivery over the history.",
+        "Correct Receive consumes the wire, sets seen TRUE and emits an acknowledgement even for duplicates. It increases delivered only on the first reception. Re-acknowledging a duplicate is essential: silently discarding it would leave the sender without a response.",
+        "This model's fixed ID is implicit. A real deduplication table is keyed by stable logical message ID, not by the transport attempt number. Generating a fresh key on every retry defeats deduplication. The finite send budget and Boolean channel keep the example tractable."
+      ],
+      "proof": "Init has seen=FALSE and delivered=0. The first correct Receive increments delivered to one and sets seen=TRUE. Every later Receive preserves delivered because seen is already TRUE. Other actions do not alter delivered or reset seen. Thus delivered ≤ 1. A useful strengthening is seen iff delivered=1, under the stated atomicity assumption.",
+      "trace": [
+        [
+          "0",
+          "Init",
+          "sent=0, wire=FALSE, ack=FALSE, delivered=0"
+        ],
+        [
+          "1",
+          "Send",
+          "sent=1, wire=TRUE"
+        ],
+        [
+          "2",
+          "Receive",
+          "wire=FALSE, ack=TRUE, seen=TRUE, delivered=1"
+        ],
+        [
+          "3",
+          "LoseAck",
+          "ack=FALSE; delivery remains 1"
+        ],
+        [
+          "4",
+          "Send",
+          "sent=2, wire=TRUE"
+        ],
+        [
+          "5",
+          "Broken Receive",
+          "delivered=2; Safety is false"
+        ]
+      ],
+      "diagnosis": "The naive receiver performs the effect on every copy. The repair consults seen at the effect boundary and re-acknowledges duplicates. A deduplication flag stored before or after a separate nontransactional external effect leaves a crash window; that implementation needs an expanded model rather than an exactly-once claim based on this abstraction.",
+      "liveness": "Progress means at least one application delivery eventually occurs: <> (delivered = 1). FairSpec weakly fairly schedules Send and Receive. Since data messages are not lost, the first enabled Send and its resulting Receive eventually complete. This says nothing about permanent acknowledgement knowledge: LoseAck may erase the final acknowledgement, and the bounded sender may then stop retrying.",
+      "exercises": [
+        [
+          "Why is transmission count ≤ 1 the wrong property?",
+          "Retries are a permitted response to uncertainty.",
+          "The protocol deliberately permits two Sends. The requirement concerns one application delivery for one logical ID, not one network transmission."
+        ],
+        [
+          "What breaks if a receiver crash resets seen but preserves the external effect?",
+          "Resume after the first delivery and lost acknowledgement.",
+          "A retry is treated as new and repeats the effect. Deduplication memory must survive the relevant failures and be coordinated atomically with the effect."
+        ],
+        [
+          "Does fencing an old attempt number solve all duplicate effects?",
+          "Consider two successive attempts that were valid when executed.",
+          "No. Both may execute in order with valid epochs. Fencing rejects stale authority; durable deduplication by logical operation ID addresses repeated effects."
+        ]
+      ],
+      "finish": "Supply the five-action loss/retry witness, explain duplicate acknowledgements and state the durability/atomicity assumptions without claiming general exactly-once processing.",
+      "extension": "Add Crash and Recover, model the dedup record and effect service separately, then compare an atomic receiver transaction with an external side effect that cannot join it.",
+      "model": "---------------- MODULE LostAck ----------------\nEXTENDS Naturals\nCONSTANTS Broken\nASSUME Broken \\in BOOLEAN\nVARIABLES sent, wire, ack, seen, delivered\nvars == <<sent, wire, ack, seen, delivered>>\nInit ==\n  /\\ sent = 0 /\\ wire = FALSE /\\ ack = FALSE\n  /\\ seen = FALSE /\\ delivered = 0\nSend ==\n  /\\ sent < 2 /\\ ~wire /\\ ~ack\n  /\\ sent' = sent + 1 /\\ wire' = TRUE\n  /\\ UNCHANGED <<ack, seen, delivered>>\nReceive ==\n  /\\ wire\n  /\\ wire' = FALSE /\\ ack' = TRUE /\\ seen' = TRUE\n  /\\ delivered' = IF Broken \\/ ~seen THEN delivered + 1 ELSE delivered\n  /\\ UNCHANGED sent\nLoseAck ==\n  /\\ ack /\\ ack' = FALSE\n  /\\ UNCHANGED <<sent, wire, seen, delivered>>\nFinished == /\\ sent = 2 /\\ ~wire /\\ UNCHANGED vars\nNext == Send \\/ Receive \\/ LoseAck \\/ Finished\nSpec == Init /\\ [][Next]_vars\nTypeOK ==\n  /\\ sent \\in 0..2 /\\ delivered \\in 0..2\n  /\\ wire \\in BOOLEAN /\\ ack \\in BOOLEAN /\\ seen \\in BOOLEAN\nSafety == delivered <= 1\nProgress == <>(delivered = 1)\nFairSpec == Spec /\\ WF_vars(Send) /\\ WF_vars(Receive)\n============================================================\n",
+      "constants": "",
+      "invariant": "Safety",
+      "configs": {
+        "safe": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "broken": "CONSTANTS\n  Broken = TRUE\nSPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANT Safety\n",
+        "liveness": "CONSTANTS\n  Broken = FALSE\nSPECIFICATION FairSpec\nINVARIANT TypeOK\nINVARIANT Safety\nPROPERTY Progress\n"
+      }
+    }
+  ]
+}

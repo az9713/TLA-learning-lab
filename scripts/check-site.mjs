@@ -1,0 +1,51 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import vm from 'node:vm';
+import {fileURLToPath} from 'node:url';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const read=p=>fs.readFileSync(path.join(root,p),'utf8');
+const html=read('project-proposal.html');
+const {lessons}=JSON.parse(read('curriculum.json'));
+const evidence=JSON.parse(read('verification-results.json'));
+const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(path.join(root,p))).digest('hex').toUpperCase();
+assert.equal(lessons.length,10);
+assert.equal((html.match(/<button\b[^>]*role="tab"/g)||[]).length,2);
+assert.equal((html.match(/<article\b[^>]*data-project=/g)||[]).length,10);
+assert.equal((html.match(/<summary>Worked answer<\/summary>/g)||[]).length,30);
+assert.equal((html.match(/Why this is a good beginner project:/g)||[]).length,10);
+assert.equal(evidence.results.length,30);
+const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
+assert.equal(new Set(ids).size,ids.length,'duplicate IDs');
+for(const [,href] of html.matchAll(/\bhref="([^"]+)"/g)){
+ if(/^https?:/.test(href))continue;
+ if(href.startsWith('#'))assert(ids.includes(href.slice(1)),'missing anchor '+href);
+ else assert(fs.existsSync(path.join(root,href)),'missing local resource '+href);
+}
+for(const l of lessons){
+ assert.equal(l.exercises.length,3);
+ assert.equal(l.goals.length,3);
+ assert(l.assumptions.length>=3);
+ assert(l.explain.length>=3);
+ const source='models/'+l.id+'/'+l.name+'.tla';
+ assert.equal(read(source),l.model);
+ for(const mode of ['safe','broken','liveness']){
+  const config='models/'+l.id+'/'+mode+'.cfg';
+  assert.equal(read(config),l.configs[mode]);
+  const r=evidence.results.find(x=>x.project===l.id&&x.mode===mode);
+  assert(r?.passed,'missing successful expectation '+l.id+'/'+mode);
+  assert.equal(r.modelSha256,hash(source),'stale model result '+source);
+  assert.equal(r.configSha256,hash(config),'stale config result '+config);
+ }
+}
+assert(!/<(?:img|iframe)\b|<script\b[^>]*\bsrc=|<link\b[^>]*\bhref=/i.test(html));
+assert(!/\b(?:fetch|XMLHttpRequest|WebSocket|sendBeacon)\s*\(/.test(html));
+assert(!/C:\\Users|\b[A-Z0-9._%+-]+@(yahoo|gmail|outlook)\.com\b|github_pat_|gho_[A-Za-z0-9]{20}|BEGIN.*PRIVATE KEY/i.test(html+read('curriculum.json')+read('verification-results.json')));
+const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+assert(script);new vm.Script(script);
+for(const id of ['tutorial-panel','projects-panel']){
+ const tag=html.match(new RegExp('<div id="'+id+'"[^>]*>'))[0];
+ assert(!/\bhidden\b/.test(tag),'no-JavaScript reading surface hidden');
+}
+console.log(JSON.stringify({fullLessons:10,workedAnswers:30,modelModules:10,configurations:30,verifiedExperiments:30,allSourceHashesMatch:true,localLinks:'valid',externalAssets:0,embeddedJavaScript:'syntax valid',noJavaScriptSections:'visible'},null,2));

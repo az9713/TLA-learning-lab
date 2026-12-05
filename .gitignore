@@ -1,0 +1,4 @@
+# Local tool binaries and model-checker working files are not course source.
+*.jar
+states/
+*_TTrace_*.tla

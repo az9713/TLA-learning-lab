@@ -1,0 +1,2 @@
+# Keep model and configuration hashes reproducible across operating systems.
+* text=auto eol=lf
