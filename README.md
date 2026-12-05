@@ -1,8 +1,8 @@
 # TLA+ Learning Lab
 
-Planned site URL: [TLA+ Learning Lab](https://az9713.github.io/tla-plus-learning-lab/). Deployment is pending: GitHub reports that the current plan does not support Pages for this private repository.
+Read the guide online: [TLA+ Learning Lab](https://az9713.github.io/tla-plus-learning-lab/).
 
-Once the repository is eligible, configure GitHub Pages to deploy from `main` at the repository root. `index.html` opens the guide directly, with a visible link as a fallback. The site is not live yet.
+GitHub Pages deploys from `main` at the repository root. `index.html` opens the guide directly, with a visible link as a fallback.
 
 Open [project-proposal.html](project-proposal.html) in a local web browser after cloning or downloading this repository. GitHub's file view shows source rather than running the interactive page.
 
