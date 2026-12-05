@@ -1,0 +1,374 @@
+{
+  "status": "Hand-worked mathematical derivations; not proof-assistant checked.",
+  "lessons": [
+    {
+      "id": "01-counter",
+      "title": "A parameterized transition-system theorem",
+      "definitions": [
+        [
+          "State domain and parameters",
+          "M ∈ ℕ ∧ M > 0\nJ(n) ≡ n ∈ ℕ ∧ n ≤ M",
+          "M denotes Max. In the mathematical presentation, n identifies a state; in TLA+, J explicitly includes the type predicate."
+        ],
+        [
+          "Repaired action relations",
+          "Inc(n,m) ≡ n < M ∧ m = n+1\nReset(n,m) ≡ n = M ∧ m = 0\nN = Inc ∪ Reset",
+          "The successor m is the value written n′ in the module. The supplied TLC configurations instantiate M=2."
+        ],
+        [
+          "Reachable-set characterization",
+          "Reach = {k ∈ ℕ : 0 ≤ k ≤ M}",
+          "This equality has two proof directions: exclude states outside the interval and exhibit a path to every state inside it."
+        ]
+      ],
+      "initialization": "Init sets n=0. From M∈ℕ and M>0, infer 0∈ℕ and 0≤M; hence Init⇒J.",
+      "preservation": [
+        "Increment: assume J(n) and Inc(n,m). Since n and M are integers and n<M, n≤M−1. Therefore m=n+1 is natural and m≤M.",
+        "Reset: m=0, so m is natural and m≤M by the parameter assumptions.",
+        "Stuttering: m=n, so J(m) follows directly from J(n). These cases cover [N]ₙ."
+      ],
+      "consequence": "J⇒Safety because Safety is n≤M. Induction over prefix length gives every reachable state in J. Conversely, for every k≤M, the path 0,1,…,k uses only enabled increments. Thus the interval is exactly Reach, not merely an upper bound.",
+      "progressFormula": "FairSpec ⇒ ◇(n=M)\nRank before the goal: ρ(n)=M−n ∈ ℕ",
+      "progressSteps": [
+        "While n<M, Reset is disabled and Increment is enabled. The only alternatives are an increment or stuttering.",
+        "An increment decreases ρ by exactly one. If increments stopped below M, Increment would remain enabled forever, violating weak fairness.",
+        "A well-founded descent cannot continue indefinitely; after at most M actual increments the goal is reached. Fairness supplies no bound on the number of intervening stuttering steps."
+      ],
+      "exercise": [
+        "Prove that the shortest broken-rule counterexample to n≤M has exactly M+1 transitions from Init.",
+        "An increment adds one, reset returns to zero, and stuttering adds zero. First obtain a lower bound on the number of transitions, then construct a witness.",
+        "After k transitions, n≤k: prove this by induction because an increment adds one, reset gives zero, and stuttering preserves n. A violating natural value is at least M+1, so at least M+1 transitions are necessary. The broken guard permits the M+1 consecutive increments 0→1→…→M→M+1, achieving that lower bound. Thus the witness is shortest. This is a hand theorem for positive natural M; the stored TLC run checks M=2."
+      ]
+    },
+    {
+      "id": "02-traffic",
+      "title": "A history variable makes an edge property state-based",
+      "definitions": [
+        [
+          "Visible and augmented states",
+          "c ∈ Colors = {red, green, amber}\ns = (previous,c)\nJ(s) ≡ TypeOK(s) ∧ (c=green ⇒ previous=red)",
+          "The visible output is c. The extra previous component records the source color of the last actual controller transition."
+        ],
+        [
+          "Correct successor function",
+          "f(red)=green, f(green)=amber, f(amber)=red\nN((p,c),(p′,c′)) ≡ p′=c ∧ c′=f(c)",
+          "These equations describe the full augmented transition. In the source module color is the variable denoted c here."
+        ],
+        [
+          "Observation map",
+          "π(previous,c)=c",
+          "Projecting away previous recovers the visible color behavior. Every visible cycle behavior has an augmented extension: start previous at red, update it on controller steps, and preserve it on stuttering."
+        ]
+      ],
+      "initialization": "Init gives (previous,c)=(red,red). Both components belong to Colors, and the implication with antecedent c=green is true because that antecedent is false.",
+      "preservation": [
+        "An actual controller step has c′=green only when c=red, by the definition of f. The same step sets previous′=c, so previous′=red.",
+        "If c′ is red or amber, the green-entry implication is true regardless of previous′. Function f and the history assignment preserve membership in Colors.",
+        "Stuttering preserves both components and therefore preserves J. Updating previous during a visible stuttering step would be a different augmented specification and needs a separate analysis."
+      ],
+      "consequence": "J includes the chosen Safety predicate. This proves the green-entry requirement, but it does not prove every desired ordering rule: a hypothetical red→amber defect can preserve this particular invariant. The property and the implementation relation must remain distinct.",
+      "progressFormula": "Spec ∧ WF_vars(Next) ⇒ □◇(color=red)",
+      "progressSteps": [
+        "Every correct Next step changes color, and Next is continuously enabled in every reachable state.",
+        "Weak fairness therefore requires infinitely many actual Next steps. After any state, at most three such steps reach red.",
+        "For every position i, there is a position j≥i with color=red. This is exactly □◇red and establishes recurrence, not a real-time deadline."
+      ],
+      "exercise": [
+        "Show that the history-based invariant corresponds to a property of consecutive visible non-stuttering color steps, and explain why the initial condition matters.",
+        "Use π and inspect how previous is initialized and updated.",
+        "For every actual color step c→c′, the augmented action records previous′=c. Therefore c′=green⇒previous′=red is equivalent at its target to c′=green⇒c=red. Stuttering preserves the last recorded pair. At the initial state there is no preceding step; choosing initial red makes the implication vacuous and previous=red gives a valid typed initialization. A different initial green state would require an explicit interpretation of its predecessor or a guarded history predicate."
+      ]
+    },
+    {
+      "id": "03-door",
+      "title": "Induction over a relational Boolean invariant",
+      "definitions": [
+        [
+          "State and forbidden combination",
+          "s=(o,l) ∈ {FALSE,TRUE}²\nJ(s) ≡ TypeOK(s) ∧ ¬(o ∧ l)",
+          "o abbreviates open and l abbreviates locked. There are four type-correct states, but only three satisfy the requirement."
+        ],
+        [
+          "Frame conditions",
+          "Open(s,t) ⇒ ¬o ∧ ¬l ∧ o′=TRUE ∧ l′=l\nLock(s,t) ⇒ ¬l ∧ ¬o ∧ l′=TRUE ∧ o′=o",
+          "The unchanged component is part of each relation. The correct Lock relation uses the current physical state, not an earlier sensor observation."
+        ]
+      ],
+      "initialization": "Init sets o=FALSE and l=TRUE. Boolean typing holds and ¬(o∧l) follows from o=FALSE.",
+      "preservation": [
+        "Unlock makes l′=FALSE, so o′∧l′ is false. Close makes o′=FALSE, with the same consequence.",
+        "Open requires l=FALSE and preserves l, so l′=FALSE even though o′ becomes TRUE.",
+        "Correct Lock requires o=FALSE and preserves o, so o′=FALSE even though l′ becomes TRUE. All assignments preserve Boolean typing.",
+        "A stuttering step preserves J. The case split covers every disjunct in Next."
+      ],
+      "consequence": "J⇒Safety. The proof checks relationships between components; typing alone cannot establish the desired exclusion.",
+      "progressFormula": "Spec ∧ WF_vars(Unlock) ∧ SF_vars(Open) ⇒ ◇open",
+      "progressSteps": [
+        "Suppose, for contradiction, the door never opens. If it stays locked from some point, Unlock stays enabled, so weak fairness contradicts that permanent state.",
+        "If it eventually stays unlocked and closed, Open remains enabled, so strong fairness forces an opening.",
+        "Otherwise it becomes unlocked and closed infinitely often. Open is enabled infinitely often; strong fairness again forces an opening. Thus all cases contradict permanent non-opening."
+      ],
+      "exercise": [
+        "Replace SF_vars(Open) by WF_vars(Open). Give an infinite behavior satisfying the weakened assumptions but violating ◇open.",
+        "Alternate the closed/locked and closed/unlocked states.",
+        "Let σ=(FALSE,TRUE),(FALSE,FALSE),(FALSE,TRUE),(FALSE,FALSE),… using Unlock and Lock alternately. Unlock occurs whenever it is enabled, so its weak fairness holds. Open is enabled in every unlocked state but never continuously from any suffix, so weak fairness of Open also holds. The door is never open. The same behavior violates strong fairness of Open because its opportunities occur infinitely often without an occurrence."
+      ]
+    },
+    {
+      "id": "04-vending",
+      "title": "A conserved quantity and an abstraction boundary",
+      "definitions": [
+        [
+          "Resource accounting",
+          "C(s)=stock+dispensed\nJ(s) ≡ TypeOK(s) ∧ C(s)=1",
+          "credit is independent of item accounting. Including it in the state does not make it part of this conserved quantity."
+        ],
+        [
+          "Purchase relation",
+          "Buy(s,t) ⇒ stock=1 ∧ credit=2\nstock′=stock−1, dispensed′=dispensed+1, credit′=0",
+          "The simultaneous equations are one atomic relation. They do not describe three observable intermediate states."
+        ],
+        [
+          "Refined accounting candidate",
+          "C_refined(s)=stock+inFlight+dispensed",
+          "This expression belongs to a proposed finer-grained model, not to the checked module. It makes an item temporarily in a delivery mechanism explicit."
+        ]
+      ],
+      "initialization": "Init gives stock=1 and dispensed=0, hence C=1. The initial credit and item values also satisfy TypeOK.",
+      "preservation": [
+        "Insert changes only credit, so C′=C.",
+        "Correct Buy satisfies C′=(stock−1)+(dispensed+1)=stock+dispensed=C. Under J and its guard stock=1, dispensed=0, so the updated values also satisfy the stated finite domains.",
+        "Done and the behavior specification’s stuttering steps preserve every variable. Thus all cases preserve J."
+      ],
+      "consequence": "J⇒Safety because Safety is the accounting equation. The broken Buy instead gives C′=C+1, so the first faulty purchase is a direct algebraic witness. It can violate accounting before any count exceeds its type domain.",
+      "progressFormula": "Spec ∧ WF_vars(Insert) ∧ WF_vars(Buy) ⇒ ◇(dispensed=1)",
+      "progressSteps": [
+        "Before a purchase, stock=1 and dispensed=0 by J. With credit below two, Insert is enabled and no alternative non-stuttering action can remove that enabling condition.",
+        "Weak fairness supplies the finitely many required insertions. At credit=2, Buy is continuously enabled until it occurs.",
+        "Weak fairness of Buy then yields dispensed=1. Item conservation alone would permit indefinite stuttering and cannot justify this conclusion."
+      ],
+      "exercise": [
+        "Derive an invariant for a two-stage delivery, where moving an item out of stock and handing it to the customer are separate actions.",
+        "Assign the intermediate item to an inFlight component instead of treating it as absent.",
+        "Use J_refined ≡ all counts are natural ∧ stock+inFlight+dispensed=1. Start at (1,0,0). Dispatch maps (stock,inFlight,dispensed) to (stock−1,inFlight+1,dispensed); Complete maps it to (stock,inFlight−1,dispensed+1). Each preserves the sum algebraically under a guard ensuring the decremented component is positive. Relating this finer-grained model to the atomic module requires an explicit observation or refinement map; conservation by itself is not a refinement proof."
+      ]
+    },
+    {
+      "id": "05-seat",
+      "title": "A finite power-set model and quantified fairness",
+      "definitions": [
+        [
+          "Set-valued state",
+          "C={A,B}\nΣ_typed=𝒫(C)\nJ(R) ≡ R⊆C ∧ |R|≤1",
+          "R denotes reserved, 𝒫(C) is the power set, and |R| its cardinality. TypeOK permits four subsets; the correct reachable set has three."
+        ],
+        [
+          "Parameterized relations",
+          "Reserve_c(R,R′) ≡ R=∅ ∧ R′=R∪{c}\nCancel_c(R,R′) ≡ c∈R ∧ R′=R∖{c}\nNext = ⋃c∈C (Reserve_c ∪ Cancel_c)",
+          "Each family member changes only one set-valued state variable. The empty-set precondition is checked at the update boundary."
+        ]
+      ],
+      "initialization": "Init gives R=∅, a subset of C of cardinality zero.",
+      "preservation": [
+        "For Reserve_c, its guard gives R=∅ and parameterization gives c∈C. Hence R′={c}⊆C and |R′|=1.",
+        "For Cancel_c, R′=R∖{c}⊆R, so R′⊆C and |R′|≤|R|≤1.",
+        "Stuttering preserves R. Thus J is inductive. Each singleton is reached by one reservation, so Reach={∅,{A},{B}}."
+      ],
+      "consequence": "The broken guard c∉R prevents duplicate membership for that customer but gives no bound on the total number of different customers. From R={A}, it permits adding B, yielding the fourth type-correct state.",
+      "progressFormula": "FairSpec ⇒ ∀c∈C : □◇(c∈reserved)\nFairSpec includes ∀c∈C : SF(Reserve_c) ∧ WF(Cancel_c).",
+      "progressSteps": [
+        "A held reservation is eventually cancelled: while c owns it, Cancel_c remains enabled until it occurs.",
+        "If one customer were absent from all sufficiently late reservations, releases would still make the seat empty infinitely often, or it would remain empty forever.",
+        "That customer’s Reserve action would therefore be enabled infinitely often. Its strong fairness contradicts never reserving again. Quantification is over each participant, not over their disjunction."
+      ],
+      "exercise": [
+        "Construct a behavior showing that SF(Reserve_A ∨ Reserve_B) need not imply SF(Reserve_B).",
+        "Keep serving A and cancelling A while B is eligible at every empty state.",
+        "Take ∅,{A},∅,{A},… . Reserve_A∨Reserve_B occurs infinitely often, so the strong fairness condition for the disjunction is satisfied. Reserve_B is enabled in every empty state, hence infinitely often, but never occurs; its individual strong fairness fails. Thus one aggregate fairness condition cannot replace the participant-wise assumptions in this argument."
+      ]
+    },
+    {
+      "id": "06-fifo",
+      "title": "An inductive strengthening through sequence algebra",
+      "definitions": [
+        [
+          "Sequence notation",
+          "I=⟨A,B⟩, Prefix(I,k)=I[1..k], Prefix(I,0)=⟨⟩\nx ⧺ y denotes sequence concatenation.\nJ ≡ TypeOK ∧ output ⧺ q = Prefix(I,next−1)",
+          "The current variable next is an input index, not a temporal operator. Sequences use one-based indexing. TypeOK supplies next∈1..3 and length bounds."
+        ],
+        [
+          "Observable consequence",
+          "J ⇒ output = Prefix(I,Len(output))",
+          "A prefix of a prefix of I is a prefix of I. The stronger identity also records the exact split between pending and completed work, which the observable property omits."
+        ]
+      ],
+      "initialization": "Init has output=q=⟨⟩ and next=1. Therefore output⧺q=⟨⟩=Prefix(I,0); the finite type bounds hold.",
+      "preservation": [
+        "Enqueue: append I[next] to q and increment next. Then output′⧺q′ = output⧺q⧺⟨I[next]⟩ = Prefix(I,next−1)⧺⟨I[next]⟩ = Prefix(I,next). This is the required identity with next′−1=next.",
+        "Correct Dequeue: write q=⟨Head(q)⟩⧺Tail(q), valid because Len(q)>0. Then output′⧺q′ = output⧺⟨Head(q)⟩⧺Tail(q) = output⧺q. next is unchanged.",
+        "The identity implies Len(output)+Len(q)=next−1≤2. Together with the guards, each update preserves the finite domains. Done and stuttering preserve J."
+      ],
+      "consequence": "From the concatenation identity, output is a prefix of Prefix(I,next−1), hence of I. This gives the checked Safety predicate. The proof depends on FIFO removal; replacing Head by the final element destroys the decomposition used in the dequeue case.",
+      "progressFormula": "FairSpec ⇒ ◇(output=I)\nρ(s)=(2−Len(output), 3−next), ordered lexicographically.",
+      "progressSteps": [
+        "Under J, ρ is a pair of natural numbers. Before completion, Enqueue decreases its second coordinate while preserving the first; Dequeue decreases its first coordinate.",
+        "Before the goal, at least one of Enqueue or Dequeue is enabled. If q is nonempty, Dequeue is enabled. If q is empty and output≠I, the identity implies next≤2, so Enqueue is enabled.",
+        "An infinite behavior avoiding completion cannot contain infinitely many actual transitions, because every such transition decreases the well-founded rank. If it eventually only stutters, some enabled action remains continuously enabled, contradicting its weak fairness. Thus the goal is inevitable under the stated fairness."
+      ],
+      "exercise": [
+        "Explain why the prefix Safety predicate alone is too weak to establish correctness of the next dequeue.",
+        "Choose an unreachable typed state whose output is empty but whose queue begins with B.",
+        "Consider output=⟨⟩, q=⟨B⟩, next=3. TypeOK and the observable prefix property hold, yet a correct FIFO dequeue produces output′=⟨B⟩, which is not a prefix of ⟨A,B⟩. This state is unreachable from Init because it violates output⧺q=Prefix(I,next−1). The strengthening excludes it and supplies the missing relationship between input history and pending work."
+      ]
+    },
+    {
+      "id": "07-wallets",
+      "title": "Conservation and a well-founded restriction of behavior",
+      "definitions": [
+        [
+          "Accounting invariant",
+          "T=4\nJ(a,b) ≡ a∈ℕ ∧ b∈ℕ ∧ a+b=T\nReach = {(k,T−k) : k∈0..T}",
+          "The fixed initial state is (2,2). The exact reachable-set equality here is for T=4 and that initial state."
+        ],
+        [
+          "Bidirectional and restricted relations",
+          "N = TransferAB ∪ TransferBA\nDrainNext = TransferAB ∪ {stuttering steps with a=0}",
+          "The successful progress configuration uses DrainNext. This changes the admitted environment by forbidding reverse transfers; it is not merely a fairness annotation on the bidirectional model."
+        ]
+      ],
+      "initialization": "Init gives a=b=2, so both values are natural and a+b=4.",
+      "preservation": [
+        "TransferAB has a>0. Its repaired updates give a′=a−1≥0, b′=b+1≥0, and a′+b′=(a−1)+(b+1)=T.",
+        "TransferBA is symmetric: b>0, a′=a+1, b′=b−1, and the sum remains T.",
+        "Stuttering preserves J. Every listed balance pair is reachable from (2,2) by repeated transfers in one direction, establishing the exact reachable set for this instance."
+      ],
+      "consequence": "J implies the checked conservation property and also implies a≤T and b≤T. Thus the correct reachable graph is finite even though the declared numerical domain Nat is infinite. In the broken rule a′=a, b′=b+1, the accounting defect is exactly one new token per faulty transfer.",
+      "progressFormula": "FairSpec ⇒ ◇(b=T)\nρ(a,b)=a ∈ ℕ under J.",
+      "progressSteps": [
+        "In the restricted behavior, every non-stuttering action before the goal is TransferAB. It decreases a by one and cannot be undone by TransferBA.",
+        "If a>0, TransferAB remains enabled during stuttering, so weak fairness requires another decrease. Well-foundedness gives eventual a=0; J then gives b=T.",
+        "In the unrestricted model, the infinite cycle (2,2)→(1,3)→(2,2)→… services AB and BA infinitely often and never reaches b=4. Both individual weak and strong fairness conditions can hold on this cycle. Fairness alone does not establish net accumulation."
+      ],
+      "exercise": [
+        "For a split transfer with natural-valued inFlight, derive the conservation obligation for each phase and identify the additional liveness obligation.",
+        "Treat debit and credit as transfers between components of one resource sum.",
+        "Use a+b+inFlight=T. Debit from A updates (a,b,inFlight) to (a−1,b,inFlight+1); credit to B updates it to (a,b+1,inFlight−1). Each preserves the sum with a positive-source guard. Conservation still permits an item to remain inFlight forever. A separate condition such as inFlight>0 ↝ inFlight=0, with appropriate scheduling and protocol assumptions, expresses eventual settlement for this single-transfer abstraction."
+      ]
+    },
+    {
+      "id": "08-mutex",
+      "title": "Why a reachable invariant may need strengthening",
+      "definitions": [
+        [
+          "Holders and supporting invariant",
+          "U(s)={w∈Workers : pc[w]=using}\nJ(s) ≡ TypeOK ∧ |U|≤1 ∧ (busy ⇔ U≠∅)",
+          "The supporting relation ties the shared admission flag to actual holders. Mutual exclusion alone says nothing about the flag."
+        ],
+        [
+          "An unreachable induction counterexample",
+          "busy=FALSE, pc[A]=using, pc[B]=ready",
+          "This state satisfies TypeOK and |U|≤1. It violates the flag/holder relation. Correct Enter(B) is enabled here and produces two holders, showing why the weaker property is not inductive by itself."
+        ]
+      ],
+      "initialization": "All workers start idle, so U=∅, |U|=0 and busy=FALSE. Therefore Init⇒J.",
+      "preservation": [
+        "Check moves one worker from idle to ready; U and busy remain unchanged.",
+        "Correct Enter(w) requires ~busy. From J, infer U=∅. Since pc[w]=ready, the update produces U′={w} and busy′=TRUE, preserving both exclusion and the flag relation.",
+        "Leave(w) requires w∈U. From |U|≤1, infer U={w}. The update gives U′=∅ and busy′=FALSE. Typing is preserved in each case.",
+        "Stuttering preserves J. Thus J is inductive and implies the checked Safety property |U|≤1."
+      ],
+      "consequence": "The displayed unreachable state is a failure of a proposed proof hypothesis, not a counterexample to the repaired specification. TLC starts from Init and never reaches it. In contrast, the broken Enter relation produces a real reachable violation via Check(A), Check(B), Enter(A), Enter(B).",
+      "progressFormula": "FairSpec ⇒ ∀w∈Workers : □◇(pc[w]=using)",
+      "progressSteps": [
+        "Any current holder eventually leaves under WF(Leave(w)); its Leave remains enabled until it happens. Thus the drill cannot remain occupied forever by one use.",
+        "Suppose a fixed worker w is eventually always absent from using. After any final use it leaves, then it is either idle or ready. If idle, the drill is free infinitely often or permanently; SF(Check(w)) forces it to become ready.",
+        "Once ready, w can leave that location only by Enter(w). Releases provide infinitely many entry opportunities, or a permanent one. SF(Enter(w)) forces entry, contradicting the assumed permanent absence. Applying this argument to each w establishes recurrence for every worker."
+      ],
+      "exercise": [
+        "Prove that the flag/holder relationship, together with mutual exclusion, is sufficient for the Enter and Leave preservation cases. Explain why neither conjunct should be silently assumed.",
+        "For Enter, derive U=∅ from ¬busy. For Leave, derive U={w} from w∈U and |U|≤1.",
+        "In Enter, J∧¬busy gives U=∅, so adding the entering worker yields exactly one holder and setting busy TRUE restores the equivalence. In Leave, membership w∈U and the cardinality bound force U={w}; removing w makes the set empty, matching busy′=FALSE. Omitting the flag relation invalidates the first inference; omitting exclusion invalidates the second because another holder might remain after busy is cleared. These are explicit inductive premises, not declarations enforced by the language."
+      ]
+    },
+    {
+      "id": "09-retry",
+      "title": "Authority, terminality and a bounded progress proof",
+      "definitions": [
+        [
+          "Accepted results and current authority",
+          "W={A,B}\nAuth(w) ≡ phase=running ∧ owner=w ∧ ticket[w]=epoch\nI ≡ |commits|≤1 ∧ ¬stale",
+          "commits is an observation history of queue acceptance. Auth refers to the current state at the atomic commit boundary."
+        ],
+        [
+          "A useful strengthening",
+          "J ≡ TypeOK ∧ I\n  ∧ (phase∈{queued,running} ⇒ commits=∅)\n  ∧ (phase=running ⇒ ∃w∈W : owner=w ∧ 1≤epoch≤2\n                                  ∧ ticket[w]=epoch)\n  ∧ (phase≠running ⇒ owner=none)\n  ∧ (phase=done ⇒ |commits|=1)\n  ∧ (phase=failed ⇒ commits=∅)",
+          "This J is sufficient for the safety case split. It is not claimed to characterize every reachable state or to establish the availability of a fresh worker by itself."
+        ],
+        [
+          "Terminality and observation scope",
+          "phase∈{done,failed} ⇒ every permitted correct successor\n                         has the same modeled state",
+          "In the repaired model all other action guards are false at terminal phases; Finish and stuttering leave the state unchanged."
+        ]
+      ],
+      "initialization": "Init is queued with empty commits, no owner, epoch zero, zero tickets and stale=FALSE. Every conjunct of J holds; the running and terminal implications have false antecedents.",
+      "preservation": [
+        "Claim requires queued, so commits is empty by J. It raises epoch within 1..2, records the chosen owner and matching ticket, and leaves the acceptance history empty.",
+        "Expire moves running to queued, clears owner and preserves empty commits. Old tickets remain, but no current running authority remains.",
+        "Correct Commit requires Auth(w) and commits=∅. It adds exactly one result pair, sets done, clears owner and the committing ticket, and leaves stale FALSE because Auth(w) holds.",
+        "GiveUp moves queued at epoch two to failed with empty commits and owner none. Finish and stuttering preserve all variables. The finite type bounds remain true in every case."
+      ],
+      "consequence": "The strengthened invariant implies both AtMostOne and NoStale. Terminality disables future correct commits after one accepted result. A delayed worker may still compute or upload externally, but those events are absent from this transition system and are not excluded by I.",
+      "progressFormula": "FairSpec ⇒ ◇(phase∈{done,failed})\nBefore an outcome: ρ=(2−epoch, 1 if running else 0)\nOrder: lexicographic on ℕ².",
+      "progressSteps": [
+        "Availability lemma on reachable states: before the first claim, both tickets are zero; after a first claim followed by expiry, only that worker can have a positive ticket. With two workers, another worker is therefore available for the second claim. This follows from Init and the facts that claims increase epoch and expiry creates no ticket.",
+        "Before an outcome, Claim decreases the first rank coordinate and Expire decreases the second. Commit and GiveUp reach the goal directly. No other non-stuttering transition avoids the goal.",
+        "If a behavior avoiding the goal eventually only stutters, a Claim, Resolve or GiveUp action remains enabled according to the phase and epoch; its weak fairness excludes that suffix. Infinite non-stuttering avoidance is excluded by well-foundedness.",
+        "The theorem includes failed. WF(Resolve) can be satisfied by expiries alone, so no successful render is promised."
+      ],
+      "exercise": [
+        "Why is the safety strengthening above insufficient by itself to justify fresh-worker availability at queued epoch one? Give a typed state demonstrating the missing fact.",
+        "Try assigning positive tickets to both workers while keeping commits empty and owner none.",
+        "The state queued, epoch=1, owner=none, ticket[A]=ticket[B]=1, commits=∅, stale=FALSE satisfies the displayed J, but no Claim is enabled because neither ticket is zero. It is unreachable: only one claim can have occurred by epoch one, and one claim updates only one worker’s ticket. A liveness proof must supply that reachability lemma or strengthen its invariant further; a safety invariant need not encode every fact useful for progress."
+      ]
+    },
+    {
+      "id": "10-message",
+      "title": "An effect-count invariant and the limits of acknowledgement",
+      "definitions": [
+        [
+          "Deduplication relationship",
+          "J ≡ TypeOK ∧ delivered = (IF seen THEN 1 ELSE 0)",
+          "The single logical message ID is implicit. seen records whether its application effect has happened at the modeled receiver authority."
+        ],
+        [
+          "First-delivery ranking",
+          "ρ(s)=0 if delivered=1;\n     1 if delivered=0 ∧ wire=TRUE;\n     2 if delivered=0 ∧ wire=FALSE",
+          "The ranking argument uses an additional reachable-state fact: before the first Receive, ack is FALSE, sent≤1, and seen is FALSE."
+        ],
+        [
+          "Distinct temporal claims",
+          "Delivery:        ◇(delivered=1)\nStable response: ◇□ack",
+          "The first is checked under FairSpec. The second is neither checked nor implied by the supplied failure model."
+        ]
+      ],
+      "initialization": "Init has seen=FALSE and delivered=0, so the defining equation holds along with TypeOK.",
+      "preservation": [
+        "On a first correct Receive, seen=FALSE implies delivered=0 under J. The action increments delivered to one and sets seen′=TRUE, preserving the relationship.",
+        "On any later correct Receive, seen=TRUE implies delivered=1. The action preserves delivered and keeps seen TRUE while emitting another acknowledgement.",
+        "Send, LoseAck and Finished preserve seen and delivered. Stuttering does likewise. Thus J is inductive and implies delivered≤1."
+      ],
+      "consequence": "The repair is a theorem about one application delivery per logical ID under an atomic, durable receiver step. It is not a theorem that one network transmission occurs, nor a proof for a separate external effect that cannot participate in that receiver step.",
+      "progressFormula": "Spec ∧ WF_vars(Send) ∧ WF_vars(Receive) ⇒ ◇(delivered=1)",
+      "progressSteps": [
+        "Before any Receive, only the first Send can place a data copy on wire. A second Send is blocked while wire=TRUE; LoseAck is disabled because no acknowledgement exists yet.",
+        "From Init, Send decreases the first-delivery rank from two to one. It remains enabled during any initial stuttering, so weak fairness forces it.",
+        "Receive then remains enabled until it happens and decreases the rank to zero. Weak fairness forces that step. The no-data-loss assumption is used here and must be revisited in any extension."
+      ],
+      "exercise": [
+        "Construct a FairSpec behavior satisfying eventual delivery but falsifying eventual permanent acknowledgement.",
+        "Lose the acknowledgement after each of the two receptions, then remain in the allowed Finished state.",
+        "Use Send, Receive, LoseAck, Send, Receive, LoseAck, followed by Finished stuttering forever. Correct deduplication leaves delivered=1 after both receptions. The final state has sent=2, wire=FALSE and ack=FALSE. Send and Receive are disabled there, so their weak fairness conditions impose no further action. Hence FairSpec and ◇(delivered=1) hold, but ◇□ack is false. This separates a proved delivery result from an unproved knowledge or response guarantee."
+      ]
+    }
+  ]
+}

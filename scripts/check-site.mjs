@@ -8,12 +8,19 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const html=read('project-proposal.html');
 const {lessons}=JSON.parse(read('curriculum.json'));
+const {lessons:theoryLessons}=JSON.parse(read('theory.json'));
 const evidence=JSON.parse(read('verification-results.json'));
 const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(path.join(root,p))).digest('hex').toUpperCase();
 assert.equal(lessons.length,10);
 assert.equal((html.match(/<button\b[^>]*role="tab"/g)||[]).length,2);
 assert.equal((html.match(/<article\b[^>]*data-project=/g)||[]).length,10);
-assert.equal((html.match(/<summary>Worked answer<\/summary>/g)||[]).length,30);
+assert.equal((html.match(/<summary>Worked answer<\/summary>/g)||[]).length,40);
+assert.equal(theoryLessons.length,10);
+assert.equal((html.match(/class="formal-derivation"/g)||[]).length,10);
+assert.equal((html.match(/class="formal-progress"/g)||[]).length,10);
+assert.equal((html.match(/class="exercise theory-exercise"/g)||[]).length,10);
+assert(html.includes('id="formal-foundations"'));
+assert(!html.includes('<!--THEORY_FOUNDATIONS-->'));
 assert.equal((html.match(/Why this is a good beginner project:/g)||[]).length,10);
 assert.equal(evidence.results.length,30);
 const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
@@ -24,6 +31,9 @@ for(const [,href] of html.matchAll(/\bhref="([^"]+)"/g)){
  else assert(fs.existsSync(path.join(root,href)),'missing local resource '+href);
 }
 for(const l of lessons){
+ const t=theoryLessons.find(t=>t.id===l.id);
+ assert(t&&t.definitions.length>=2&&t.preservation.length>=3);
+ assert(t.progressSteps.length>=3&&t.exercise.length===3);
  assert.equal(l.exercises.length,3);
  assert.equal(l.goals.length,3);
  assert(l.assumptions.length>=3);
@@ -48,4 +58,4 @@ for(const id of ['tutorial-panel','projects-panel']){
  const tag=html.match(new RegExp('<div id="'+id+'"[^>]*>'))[0];
  assert(!/\bhidden\b/.test(tag),'no-JavaScript reading surface hidden');
 }
-console.log(JSON.stringify({fullLessons:10,workedAnswers:30,modelModules:10,configurations:30,verifiedExperiments:30,allSourceHashesMatch:true,localLinks:'valid',externalAssets:0,embeddedJavaScript:'syntax valid',noJavaScriptSections:'visible'},null,2));
+console.log(JSON.stringify({fullLessons:10,formalDerivations:10,proofExercises:10,workedAnswers:40,modelModules:10,configurations:30,verifiedExperiments:30,allSourceHashesMatch:true,localLinks:'valid',externalAssets:0,embeddedJavaScript:'syntax valid',noJavaScriptSections:'visible'},null,2));

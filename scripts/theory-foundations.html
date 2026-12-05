@@ -1,0 +1,102 @@
+<section id="formal-foundations" class="theory-foundations" tabindex="-1">
+<div class="eyebrow">Mathematical foundations</div>
+<h2>Specifications as mathematical objects.</h2>
+<p>We use mathematics to state exactly what the model permits and what a conclusion requires. No prior TLA+ knowledge is assumed. The notation below belongs partly to our explanatory metalanguage: symbols such as Σ and Reach are mathematical descriptions of a specification, not additional definitions in the downloadable modules.</p>
+<p><strong>Reading convention.</strong> Unless a lesson explicitly studies the defect, take <code>Broken = FALSE</code> and assume its stated parameter conditions. A displayed implication is asserted under those conditions. Each formal derivation is a hand-worked mathematical argument; it has not been checked by TLAPS or another proof assistant. The separate TLC record checks specific finite instances.</p>
+<nav aria-label="Mathematical foundations contents">
+<a href="#theory-states">States and predicates</a><a href="#theory-actions">Actions and enabledness</a><a href="#theory-behaviors">Behaviors and time</a><a href="#theory-induction">Reachability and induction</a><a href="#theory-fairness">Fairness and progress</a><a href="#theory-counter">Counter derivation</a><a href="#theory-refinement">Abstraction and evidence</a>
+</nav>
+
+<h3 id="theory-states">1. States, predicates and parameters</h3>
+<p>Fix a collection of variable names V and let Σ be the ambient space of valuations of those variables. A state s assigns one value to each variable. For V = {n}, we often identify a state with its single value n. For V = {a,b}, we may write a state as the ordered pair (a,b). Constants such as Max are fixed parameters of the entire behavior, not components that change between states.</p>
+<pre class="formula" aria-label="A state predicate maps states to truth values"><code>P : Σ → {TRUE, FALSE}
+[[P]] = {s ∈ Σ : P(s)}
+Init ⊆ Σ
+TypeOK ⊆ Σ</code></pre>
+<p>We freely identify a predicate with the subset of states satisfying it. This lets us write both Init(s) and s ∈ Init. Logical connectives have their usual meanings: P ∧ Q requires both, P ∨ Q permits either or both, ¬P negates P, and P ⇒ Q is equivalent to ¬P ∨ Q. Quantifiers require a domain: ∀x ∈ S means every member; ∃x ∈ S means at least one.</p>
+<p><strong>TLA+ variables are untyped.</strong> A declaration such as <code>VARIABLE n</code> does not restrict n to natural numbers. <code>TypeOK == n \in Nat</code> is a predicate whose preservation must be established. Likewise, writing a requirement such as n ≤ Max does not constrain the transition relation. Choosing the intended safe states as the whole mathematical universe would assume away the error we mean to discover.</p>
+
+<h3 id="theory-actions">2. Actions are binary relations</h3>
+<pre class="formula" aria-label="An action relates a current state and a successor state"><code>A ⊆ Σ × Σ
+A(s,t) means that the step from s to t satisfies A.
+Enabled(A)(s) ≡ ∃t ∈ Σ : A(s,t)</code></pre>
+<p>In TLA+ notation, an unprimed expression is evaluated in s and a primed variable in t. Thus <code>n' = n + 1</code> is a relation, not an imperative assignment. A guard G(s) restricts possible source states. If an action is G(s) ∧ U(s,t), enabledness requires both the guard and the existence of a successor satisfying U. A guard alone need not imply enabledness if the updates are inconsistent.</p>
+<p><code>UNCHANGED &lt;&lt;a,b&gt;&gt;</code> means a′ = a ∧ b′ = b. Without a constraint on b′, the mathematical relation leaves b′ unconstrained; TLA+ does not infer a frame condition. TLC may report an incomplete successor description. Each supplied action explicitly constrains all next-state variables.</p>
+<pre class="formula" aria-label="Nondeterministic next-state choice"><code>Next = A₁ ∪ A₂ ∪ ⋯ ∪ Aₖ
+Next(s,t) ≡ A₁(s,t) ∨ A₂(s,t) ∨ ⋯ ∨ Aₖ(s,t)
+∃w ∈ Workers : Acquire(w)(s,t)</code></pre>
+<p>A disjunction expresses possible transitions. It supplies no execution order or priority. A parameterized action is a family of relations, one per parameter value; existential quantification takes their union. Distinct action predicates may describe the same pair of states: action names are not primitive event labels in TLA+.</p>
+
+<h3 id="theory-behaviors">3. Behaviors and temporal satisfaction</h3>
+<p>A behavior is an infinite sequence σ = (s₀,s₁,s₂,…) of states. Infinite sequences let termination be represented by remaining in a final state. For a complete variable tuple v, define a stuttering step by equality of its values in the adjacent states:</p>
+<pre class="formula" aria-label="Stuttering closure and a behavior specification"><code>Δᵥ(s,t) ≡ v(t) = v(s)
+[Next]ᵥ(s,t) ≡ Next(s,t) ∨ Δᵥ(s,t)
+
+σ ⊨ Init ∧ □[Next]ᵥ
+  iff Init(s₀) ∧ ∀i ∈ ℕ : [Next]ᵥ(sᵢ,sᵢ₊₁)</code></pre>
+<p>If v contains every modeled variable, Δᵥ is equality of complete modeled states. If v omits a variable, stuttering is relative only to the observation v; that variable may still change. The supplied <code>vars</code> tuples list all their module variables. Stuttering closure permits indefinite waiting unless a temporal assumption excludes it.</p>
+<p>For a state predicate P, satisfaction at position i is σ,i ⊨ P iff P(sᵢ). The temporal operators quantify positions, including the current one:</p>
+<pre class="formula" aria-label="Quantifier semantics of temporal operators"><code>σ,i ⊨ □P       iff ∀j ≥ i : P(sⱼ)
+σ,i ⊨ ◇P       iff ∃j ≥ i : P(sⱼ)
+σ,i ⊨ □◇P      iff ∀j ≥ i ∃k ≥ j : P(sₖ)
+σ,i ⊨ ◇□P      iff ∃j ≥ i ∀k ≥ j : P(sₖ)
+P ↝ Q          ≡ □(P ⇒ ◇Q)</code></pre>
+<p>TLA+ writes □ as <code>[]</code>, ◇ as <code>&lt;&gt;</code>, and leads-to as <code>~&gt;</code>. For general temporal formulas, the operators evaluate their operand on the corresponding suffix behavior. In particular, □◇P means arbitrarily late occurrences of P; ◇□P means eventual permanent truth. These are different obligations. P ↝ Q requires a Q at or after every position satisfying P.</p>
+<p>A property is a set of behaviors. <strong>Safety</strong> means every violating behavior has a finite prefix that no extension can repair. An invariant □I is a special safety property: one state outside I is decisive. <strong>Liveness</strong>, as a property over an ambient behavior space, means every finite prefix has some infinite extension satisfying the property. An indefinitely delayed eventual event cannot in general be disproved by one finite waiting period. Whether a specification guarantees progress is a separate implication to prove.</p>
+
+<h3 id="theory-induction">4. Reachability, invariance and induction</h3>
+<pre class="formula" aria-label="Reachable states as a least fixed point"><code>Postₙ(X) = {t ∈ Σ : ∃s ∈ X : Next(s,t)}
+R₀ = [[Init]]
+Rₖ₊₁ = Rₖ ∪ Postₙ(Rₖ)
+Reach = ⋃ₖ∈ℕ Rₖ
+
+Reach = least X such that [[Init]] ⊆ X and Postₙ(X) ⊆ X</code></pre>
+<p>Adding stuttering does not enlarge Reach. To establish a state invariant I for the safety specification, it is enough to show Reach ⊆ [[I]]. Mathematical induction often proves that inclusion through a stronger predicate J:</p>
+<pre class="formula" aria-label="The three inductive proof obligations"><code>Initialization:  Init(s) ⇒ J(s)
+Preservation:    J(s) ∧ [Next]ᵥ(s,t) ⇒ J(t)
+Consequence:     J(s) ⇒ I(s)
+
+Therefore:      Init ∧ □[Next]ᵥ ⇒ □J ⇒ □I</code></pre>
+<p>These implications are universal over the states and parameters under discussion. J may include TypeOK and relationships needed to reason about each action. Preservation can be split into one obligation per disjunct of Next plus a stuttering case.</p>
+<p><strong>Reachable invariant and inductive invariant are different notions.</strong> I may hold on every reachable state but fail preservation at an unreachable state satisfying I. Then I is an invariant of the specification but is not by itself a sufficient induction hypothesis. A strengthening J excludes those misleading states. Project 08 gives an explicit example.</p>
+<p>Neither <code>INVARIANT I</code> in a TLC configuration nor a theorem statement changes Next. A TLC state constraint, by contrast, prunes the explored graph. Using the desired invariant as a state constraint can remove the very counterexample one is trying to detect.</p>
+
+<h3 id="theory-fairness">5. Fairness and well-founded progress arguments</h3>
+<p>Fairness is defined using non-stuttering action steps. Let αᵢ assert that the adjacent states satisfy A and change the observed tuple v; let eᵢ assert that some such successor is possible from sᵢ:</p>
+<pre class="formula" aria-label="Non-stuttering action occurrence and enabledness"><code>⟨A⟩ᵥ(s,t) ≡ A(s,t) ∧ v(t) ≠ v(s)
+αᵢ ≡ ⟨A⟩ᵥ(sᵢ,sᵢ₊₁)
+eᵢ ≡ ∃t ∈ Σ : ⟨A⟩ᵥ(sᵢ,t)
+
+WFᵥ(A):  (∃N ∀i ≥ N : eᵢ) ⇒ (∀N ∃i ≥ N : αᵢ)
+SFᵥ(A):  (∀N ∃i ≥ N : eᵢ) ⇒ (∀N ∃i ≥ N : αᵢ)</code></pre>
+<p>Weak fairness excludes postponing an action that remains enabled forever. Strong fairness also excludes repeatedly ignoring an action whose opportunities recur infinitely often. An unchanged Done action has no non-stuttering occurrence, so fairness of Done cannot force a useful transition. Fairness of A ∨ B generally does not imply fairness of A and fairness of B separately.</p>
+<p>To justify an eventual goal G, one common technique uses a ranking function into a well-founded order, such as ℕ or lexicographically ordered ℕ². No infinite strictly descending sequence exists. Before G, show that relevant transitions decrease rank, other admitted transitions do not undo that descent, and the fairness assumptions prevent permanent stuttering. A decreasing number alone is insufficient if the scheduler can refuse to act forever; fairness alone is insufficient if other actions can undo progress.</p>
+<p>For example, alternating A-to-B and B-to-A transfers can satisfy fairness for both actions while leaving the balances in an endless two-state cycle. Project 07 explicitly restricts reverse transfers for its successful accumulation theorem. An environmental restriction must appear in the admitted behavior formula, not only in explanatory prose.</p>
+
+<h3 id="theory-counter">6. Work the first counter exercise as a derivation</h3>
+<p>Choose Max = 2 and reason over natural-valued states. This is a mathematical presentation of the typed fragment; in TLA+, preservation of <code>n \in Nat</code> remains part of the argument. Define:</p>
+<pre class="formula" aria-label="Counter transition relations"><code>Init(n) ≡ n = 0
+Inc(n,m) ≡ n &lt; 2 ∧ m = n + 1
+Reset(n,m) ≡ n = 2 ∧ m = 0
+Next = Inc ∪ Reset</code></pre>
+<div class="table-wrap"><table><caption>Successor sets, obtained by solving each relational predicate</caption><thead><tr><th>Current n</th><th>{m : Inc(n,m)}</th><th>{m : Reset(n,m)}</th><th>Next successors</th></tr></thead><tbody>
+<tr><td>0</td><td>{1}</td><td>∅</td><td>{1}</td></tr>
+<tr><td>1</td><td>{2}</td><td>∅</td><td>{2}</td></tr>
+<tr><td>2</td><td>∅</td><td>{0}</td><td>{0}</td></tr>
+<tr><td>n ≥ 3</td><td>∅</td><td>∅</td><td>∅</td></tr>
+</tbody></table></div>
+<p>Thus the explicit relation is {(0,1),(1,2),(2,0)}. The behavior specification adds a self-loop at every state through stuttering. Starting from Init, the reachability construction gives R₀={0}, R₁={0,1}, R₂={0,1,2}, and R₃=R₂. Therefore Reach={0,1,2}.</p>
+<p>For every positive natural M, the parameterized repaired model satisfies a more general claim. Let J(n) ≡ n ∈ ℕ ∧ n ≤ M. Init establishes J because 0 ≤ M. An increment from a natural n &lt; M produces n+1 ≤ M. Reset produces 0; stuttering preserves n. Every k with 0 ≤ k ≤ M is reachable by k increments, so Reach is exactly {0,…,M}. This hand argument quantifies over M; the recorded TLC experiment fixes M=2.</p>
+<p>Under the broken guard n ≤ M, the shortest overflow witness has M+1 increments from zero, ending at M+1. TypeOK still holds. The finite prefix can be extended by stuttering forever, so it is a genuine violation of the temporal invariant, regardless of whether TLC also regards the final explicit Next state as a deadlock.</p>
+<p>For progress to n=M, take rank M−n while n&lt;M. No reset is enabled before the goal; each increment decreases rank by one. Weak fairness of Increment excludes waiting forever at any intermediate n. Without that fairness assumption, the behavior 0,0,0,… satisfies the safety specification and violates eventual capacity.</p>
+
+<h3 id="theory-refinement">7. Abstraction, refinement and the scope of evidence</h3>
+<pre class="formula" aria-label="Refinement as inclusion of observable behaviors"><code>Beh(Spec) = {σ : σ ⊨ Spec}
+Spec ⇒ Property  iff  Beh(Spec) ⊆ Beh(Property)
+
+For an observation map f:
+f(Beh(Implementation)) ⊆ Beh(AbstractSpec)</code></pre>
+<p>The last inclusion is a refinement obligation, with the required treatment of hidden state and stuttering made explicit. A model that accepts one result pointer has not yet modeled one render execution or one external payment. To transfer a property to an implementation, explain the observation map, the atomic boundary, and the environment assumptions. Liveness transfer also needs compatible fairness and progress hypotheses.</p>
+<p>TLC checks the graph generated by concrete parameters and definitions. A completed finite run supplies evidence for that instance, with the usual trust in the checker and its representation. It does not quantify over arbitrary capacities, populations or failure modes and does not produce a proof of refinement to source code. A hand proof can establish a parameterized theorem, but its assumptions and every preservation case remain open to mathematical review. This lab labels those two kinds of work separately.</p>
+<p class="small">Further study: <a href="https://lamport.azurewebsites.net/tla/book.html">Specifying Systems</a>, especially chapters 2–5 for behaviors and invariants, chapter 8 for liveness and fairness, and chapter 14 for TLC. The derivations here are written for this lab’s own models; they are not reproduced passages from the book.</p>
+</section>

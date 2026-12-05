@@ -8,7 +8,10 @@ const write=(p,s)=>{fs.mkdirSync(path.dirname(path.join(root,p)),{recursive:true
 const e=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex').toUpperCase();
 const {lessons}=JSON.parse(read('curriculum.json'));
+const {lessons:theoryLessons}=JSON.parse(read('theory.json'));
+const theoryById=new Map(theoryLessons.map(t=>[t.id,t]));
 if(lessons.length!==10)throw Error('Exactly ten lessons required');
+if(theoryById.size!==10||lessons.some(l=>!theoryById.has(l.id)))throw Error('Every lesson requires a distinct formal treatment');
 for(const l of lessons){
  write('models/'+l.id+'/'+l.name+'.tla',l.model);
  for(const [mode,content] of Object.entries(l.configs))write('models/'+l.id+'/'+mode+'.cfg',content);
@@ -26,6 +29,23 @@ const status=validCount===30?'30 of 30 recorded checks match these sources: 10 r
 const list=xs=>'<ul>'+xs.map(s=>'<li>'+e(s)+'</li>').join('')+'</ul>';
 const paragraphs=xs=>xs.map(s=>'<p>'+e(s)+'</p>').join('');
 const code=s=>'<pre><code>'+e(s)+'</code></pre>';
+const formula=s=>'<pre class="formula"><code>'+e(s)+'</code></pre>';
+function formalDefinitions(l){
+ const t=theoryById.get(l.id);
+ return '<div class="formal-definitions" id="formal-'+l.id+'"><h4>Formal definitions: '+e(t.title)+'</h4><p class="small">These are mathematical descriptions of the module, with Broken = FALSE unless stated otherwise. Reasoning symbols such as J are not extra definitions in the downloadable source. <a href="#formal-foundations">Read the shared mathematical foundations</a>.</p>'+t.definitions.map(d=>'<h5>'+e(d[0])+'</h5>'+formula(d[1])+'<p>'+e(d[2])+'</p>').join('')+'</div>';
+}
+function formalProof(l){
+ const t=theoryById.get(l.id);
+ return '<div class="formal-derivation"><h5>Initialization obligation</h5><p>'+e(t.initialization)+'</p><h5>Preservation obligations</h5><ol>'+t.preservation.map(s=>'<li>'+e(s)+'</li>').join('')+'</ol><h5>Consequence and scope</h5><p>'+e(t.consequence)+'</p><p class="small">This is a hand-worked proof argument under the stated assumptions. No proof-assistant verification is claimed.</p></div>';
+}
+function formalProgress(l){
+ const t=theoryById.get(l.id);
+ return '<div class="formal-progress"><h5>Temporal claim and derivation</h5>'+formula(t.progressFormula)+'<ol>'+t.progressSteps.map(s=>'<li>'+e(s)+'</li>').join('')+'</ol></div>';
+}
+function proofExercise(l){
+ const q=theoryById.get(l.id).exercise;
+ return '<div class="exercise theory-exercise"><h5>Proof exercise</h5><p>'+e(q[0])+'</p><details><summary>Hint</summary><p>'+e(q[1])+'</p></details><details><summary>Worked answer</summary><p>'+e(q[2])+'</p></details></div>';
+}
 const modeNames={safe:'Repaired safety',broken:'Deliberate bug',liveness:'Fair progress'};
 function lesson(l,i){
  const base='models/'+l.id+'/';
@@ -41,7 +61,7 @@ function lesson(l,i){
  '<h4>Learning objectives</h4>'+list(l.goals)+
  '<h4>1. Define the system and its boundary</h4><p>'+e(l.scenario)+'</p><h5>Assumptions to keep visible</h5>'+list(l.assumptions)+
  '<div class="table-wrap"><table><caption>State design and constants</caption><thead><tr><th>Name</th><th>Domain / initial value</th><th>Meaning</th></tr></thead><tbody>'+l.state.map(row=>'<tr>'+row.map(s=>'<td>'+e(s)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
- '<h4>2. Predict behavior on paper</h4><ol>'+l.paper.map(s=>'<li>'+e(s)+'</li>').join('')+'</ol>'+
+ formalDefinitions(l)+'<h4>2. Predict behavior on paper</h4><ol>'+l.paper.map(s=>'<li>'+e(s)+'</li>').join('')+'</ol>'+
  '<h4>3. Read the specification</h4>'+paragraphs(l.explain)+
  '<p><a href="'+base+l.name+'.tla" download>Download '+l.name+'.tla</a>. One complete module contains both variants; the constant Broken selects the deliberate defect.</p>'+
  '<details><summary>Complete '+e(l.name)+'.tla source</summary>'+code(l.model)+'</details>'+
@@ -51,12 +71,12 @@ function lesson(l,i){
  '<div class="table-wrap results"><table><caption>Recorded TLC results for the source hashes in this edition</caption><thead><tr><th>Experiment</th><th>Observed outcome</th><th>Distinct states</th></tr></thead><tbody>'+evidenceRows+'</tbody></table></div>'+
  '<p class="small">The broken experiment is successful as a teaching test only when the named invariant is violated. A parser error, TypeOK failure or interrupted run is not the intended counterexample. <a href="verification.html">Checker version, provenance and full results</a>.</p>'+
  '<h4>5. Diagnose and repair the bug</h4>'+trace+'<p>'+e(l.diagnosis)+'</p>'+
- '<h4>6. Explain why the repair works</h4><p>'+e(l.proof)+'</p>'+
- '<h4>7. Separate progress from safety</h4><p>'+e(l.liveness)+'</p>'+
+ '<h4>6. Explain why the repair works</h4><p>'+e(l.proof)+'</p>'+formalProof(l)+
+ '<h4>7. Separate progress from safety</h4><p>'+e(l.liveness)+'</p>'+formalProgress(l)+
  '<p class="small">The liveness configuration checks Progress under FairSpec with Broken = FALSE. It establishes that particular property under those explicit assumptions; it does not establish all useful progress requirements.</p>'+
  '<h4>8. Exercises and worked answers</h4><p>Write an answer before opening the hint or solution. Name the state, action or behavior that supports your reasoning.</p>'+
  l.exercises.map((x,j)=>'<div class="exercise"><h5>Exercise '+(j+1)+'</h5><p>'+e(x[0])+'</p><details><summary>Hint</summary><p>'+e(x[1])+'</p></details><details><summary>Worked answer</summary><p>'+e(x[2])+'</p></details></div>').join('')+
- '<h4>9. Finish line</h4><p>'+e(l.finish)+'</p>'+
+ proofExercise(l)+'<h4>9. Finish line</h4><p>'+e(l.finish)+'</p>'+
  '<p><strong>Optional extension:</strong> '+e(l.extension)+'</p>'+
  '<p class="small"><a href="#course-map">Back to the course map</a>'+(i<9?' · <a href="#lesson-'+lessons[i+1].id+'">Next: '+e(lessons[i+1].title)+'</a>':' · End of the ten-project sequence')+'</p></article>';
 }
@@ -81,6 +101,7 @@ const glossary=[
 ['SF_vars(A)','Strong fairness: if non-stuttering A steps are enabled infinitely often, they occur infinitely often.']
 ];
 const common='<section id="course-map"><div class="eyebrow">Ten full projects · increasing difficulty</div><h2>A laboratory for precise reasoning.</h2>'+
+ '<p>Every project now develops formal definitions, inductive preservation obligations and a temporal progress argument. Begin with the <a href="#formal-foundations">mathematical foundations</a>, which define the state, action and behavior semantics used throughout. Each project adds a proof exercise to its three practical exercises, for forty exercises in total.</p>'+
  '<p>This course assumes experience with abstract reasoning, but no TLA+ vocabulary or distributed-systems background. Each lesson introduces its modeling machinery locally. Work through the first three in order, then follow the sequence or use the prerequisite labels.</p>'+
  '<p>The objective is to align three things: an informal requirement, a transition system, and a defensible conclusion from evidence. Mathematical sophistication helps with the arguments; the new discipline is making the atomic boundary and environmental assumptions explicit.</p>'+
  '<ol class="course-map">'+lessons.map((l,i)=>'<li><a href="#lesson-'+l.id+'">'+e(l.title)+'</a><span class="small"> — '+e(l.concept)+'</span></li>').join('')+'</ol>'+
@@ -116,7 +137,8 @@ else{
  write(templatePath,template);
 }
 if(!template.includes('<!--LESSON_CONTENT-->')||!template.includes('<!--CHECK_STATUS-->'))throw Error('Template markers missing');
-const html=template.replace('<!--LESSON_CONTENT-->',content.replaceAll('\\u0027',"'")).replace('<!--CHECK_STATUS-->','<strong>Checked edition:</strong> '+e(status)+' <a href="verification.html">Verification details</a>. Narrative traces are illustrative; exact source hashes identify the checked files.');
+if(!template.includes('<!--THEORY_FOUNDATIONS-->'))throw Error('Mathematical foundations marker missing');
+const html=template.replace('<!--LESSON_CONTENT-->',()=>content.replaceAll('\\u0027',"'")).replace('<!--THEORY_FOUNDATIONS-->',()=>read('scripts/theory-foundations.html')).replace('<!--CHECK_STATUS-->',()=>'<strong>Checked edition:</strong> '+e(status)+' <a href="verification.html">Verification details</a>. Mathematical derivations are hand-worked; narrative traces are illustrative.');
 write('project-proposal.html',html);
 const rows=lessons.flatMap(l=>['safe','broken','liveness'].map(m=>{const r=resultFor(l,m);return '<tr><td>'+e(l.title)+'</td><td>'+modeNames[m]+'</td><td>'+e(r?.outcome??'Not verified for current sources')+'</td><td>'+e(r?.distinct??'—')+'</td></tr>';})).join('');
 const style=html.match(/<style>([\s\S]*?)<\/style>/)[1];
