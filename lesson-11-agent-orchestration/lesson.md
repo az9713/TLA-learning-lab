@@ -4,7 +4,7 @@
 
 A coding agent is an unreliable distributed worker, not the authority that decides what ships. A successful run, a passing test, and a successful publication are three different events. This lesson makes those distinctions executable.
 
-**Verification status:** Independent finite-state exploration completed, all eight cases behaved as expected at two bounds. TLC itself was not available; the TLA+ source and configurations are supplied but have not been parsed or executed by TLC. No changes were made to the original repository.
+**Verification status:** SANY parsing and semantic analysis completed. All eight TLC configurations produced their expected outcomes at both documented bounds (16 experiments). The independent Python checker also has matching outcomes. Mathematical proofs remain hand-worked; no proof-assistant verification is claimed.
 
 ## 1. Starting point: your existing curriculum
 
@@ -154,12 +154,12 @@ The practical interpretation: a deadline, timeout, bounded retry budget and reco
 
 ## 6. Model checking laboratory
 
-Install Java 11+ and obtain `tla2tools.jar` from [official TLA+ releases](https://github.com/tlaplus/tlaplus/releases/). The [official CLI instructions](https://github.com/tlaplus/tlaplus/blob/master/USE.md) describe running TLC and SANY. Extract the source bundle. Open the lab directory in VS Code or Git Bash/PowerShell. From the root:
+To reproduce the checks, use an existing Java 11+ runtime and obtain `tla2tools.jar` from [official TLA+ releases](https://github.com/tlaplus/tlaplus/releases/). The [official CLI instructions](https://github.com/tlaplus/tlaplus/blob/master/USE.md) describe running TLC and SANY. Clone or download the complete learning-lab repository. Open this lesson directory in a terminal:
 
 ```sh
 python check_model.py
 python check_model.py --attempts 4 --sends 3 --output results/mirror-expanded.json
-python run_tlc.py tla2tools.jar
+python run_tlc.py PATH_TO/tla2tools.jar --expanded
 ```
 
 For individual runs, change to `models/`:
@@ -175,15 +175,15 @@ The negative cases deliberately return violations. `run_tlc.py` captures actual 
 
 ### Actual vs expected results
 
-All eight configurations use A,B workers, 3 attempts, 2 sends. A second mirror run uses 4 attempts, 3 sends. **Actual below means Python mirror; TLC status is NOT RUN for all eight.**
+All eight configurations use A,B workers, 3 attempts and 2 sends by default. The expanded experiment sets 4 attempts and 3 sends. Both the independent mirror and TLC were run at both bounds. A counterexample is the expected successful outcome for the five negative configurations; it is not a parser or tool failure.
 
 <!-- RESULTS -->
 
-The environment had OpenJDK 21.0.12.1 but no TLC JAR. Direct GitHub download failed due to DNS; the alternate binary retrieval also failed. No SANY parser, TLC execution or TLAPS checking occurred. Therefore the provided `.tla` and `.cfg` files are intended to be runnable but remain unvalidated by the actual toolchain.
+<!-- TLC_PROVENANCE -->
 
 The independent Python program enumerates all reachable states using BFS and records shortest witnesses for each violated invariant. It checks for explicit deadlocks and uses Kahn's topological algorithm to establish the non-stuttering graph is a DAG for each explored mode and bound. Any infinite behavior then eventually stutters; a stuttering suffix is fair iff none of the WF groups has a nonstuttering transition enabled. The temporal checker applies this criterion only when the graph is acyclic. The targets are absorbing. This constitutes a complete check of those temporal claims for the **mirror's finite graph**, not an interpretation of TLA+ syntax. Full JSON contains state-by-state traces, counts and phase distributions. No dependencies outside Python standard library.
 
-### Actual shortest counterexamples at default bounds
+### Shortest mirror witnesses at default bounds
 
 <!-- TRACES -->
 
@@ -288,6 +288,6 @@ A practical capstone: implement a minimal coordinator with SQLite or PostgreSQL,
 
 ## 10. Source appendix and reproducibility
 
-The following module and configs are embedded so this HTML remains usable offline. The ZIP contains the same source, lesson Markdown, both complete mirror reports, checker and TLC runner. No repository writes or external publication occurred.
+The following module, configurations, checkers and result records are embedded so this HTML remains usable offline. Download links point to the authoritative source files in this repository. The escaped source blocks are inserted after Markdown rendering so their whitespace and indentation remain intact. Raw TLC logs are retained by the runner and uploaded as CI artifacts; the published JSON records contain source hashes and outcomes without local machine paths.
 
 <!-- SOURCES -->

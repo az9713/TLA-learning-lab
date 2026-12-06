@@ -1,7 +1,12 @@
-TLC status: NOT RUN (all eight configurations).
-Java: OpenJDK 21.0.12.1, available.
-No tla2tools.jar was found in the filesystem search.
-Direct GitHub download failed: curl (6) Could not resolve host: github.com.
-The alternate URL retrieval/download mechanism also failed for the binary release asset.
-No SANY parsing, TLC state exploration, or TLC counterexample validation occurred.
-Actual verification results in mirror*.json/log are from the independent Python state graph.
+TLC status: VERIFIED against the recorded model and configuration SHA-256 hashes.
+SANY: parsed and semantically analyzed AgentOrchestration.tla successfully.
+Checker: TLC 2.19 (official TLA+ tools release 1.7.4).
+JAR SHA-256: 936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88.
+Recorded at UTC: 2026-12-06T16:00:04.252865+00:00.
+One TLC worker. Exhaustive mode; deadlock checking enabled; no state constraints.
+Eight configurations checked at 3 attempts / 2 sends and 4 attempts / 3 sends.
+All 16 expected outcomes matched: 6 positive checks, 6 named invariant violations,
+and 4 temporal violations. Parser errors, timeouts and TypeOK failures do not count.
+See tlc.json for exact hashes, bounds, exit codes and observed state counts.
+The independent mirror results remain separate evidence; no proof assistant was run.
+Raw console logs are retained as GitHub Actions artifacts, not embedded local paths.

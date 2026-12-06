@@ -1,50 +1,19 @@
-# Lesson 11 — Formally verified coding-agent orchestration
+# Lesson 11 maintenance record
 
-This standalone extension builds on projects 09 (RetryQueue) and 10 (LostAck). Start with [the complete HTML lesson](lesson.html), then [the run instructions](README.md). The 20 original source-bundle files are stored individually in this directory, with their original Git blob hashes preserved. The original ZIP is redundant and is not tracked separately. References in the original materials to no repository writes describe the initial lesson creation, before this explicitly requested publication.
+The published reader-facing material is [lesson.html](lesson.html). The lesson is now integrated with the eleven-project course map and the shared verification report.
 
-## Architecture
+The model has three correctness boundaries: fenced lease authority, verification tied to an immutable revision, and durable receiver deduplication by a stable publication intent. Its hand-worked safety and progress arguments remain separate from finite checking and do not claim proof-assistant validation.
 
-Three independent correctness boundaries:
+## Completed verification
 
-1. Lease epoch — fenced authority to submit an artifact.
-2. Immutable revision identity — verification must apply to the exact artifact sealed for publication.
-3. Stable publication intent ID — receiver-side durable deduplication across retries and lost acknowledgements.
+SANY parsed and semantically analyzed the module. TLC 2.19 (official tools release 1.7.4) reproduced all eight expected outcomes at both 3 attempts / 2 sends and 4 attempts / 3 sends. See [results/tlc.json](results/tlc.json) for source hashes, bounds, exit codes and state counts.
 
-The safety invariants are NoStale, RevisionGate, AtMostOne, EffectAuthorized, AckSound, SeenSound and Structural. The proof follows Init => J, J and Next => J', and Spec => always J => always Safety. Under fair scheduling and finite attempt and send budgets the model reaches Done, Failed or Uncertain. Success is guaranteed only in the fault-free configuration. The derived bound on non-stuttering transitions is 4A + 3S + 3, not a wall-clock bound.
+Per bound: safe, live and success passed; broken-stale violated NoStale; broken-gate violated RevisionGate; broken-dup violated AtMostOne; unfair violated Progress; overclaim violated Success. The two corrected full-graph runs reached 870 and 5,306 distinct states. Negative TLC runs stop when they find a counterexample; their counts should not be confused with the Python mirror's complete graph sizes.
 
-## Actual verification
+The independent mirror separately matched all sixteen expectations. Its original source and evidence files are preserved.
 
-| Configuration | Expected | Independent checker (both bounds) |
-|---|---|---|
-| safe | Pass | Pass |
-| live | Pass | Pass |
-| broken-stale | Counterexample | Found |
-| broken-gate | Counterexample | Found |
-| broken-dup | Counterexample | Found |
-| unfair | Liveness violation | Found |
-| success | Pass | Pass |
-| overclaim | Liveness violation | Found |
+## Rendering and automation
 
-All 16 expected outcomes matched across 3 attempts/2 sends and 4 attempts/3 sends. No unexpected deadlocks. Distinct reachable states for the two bounds respectively: correct 870/5306; stale 1484/11806; gate 1150/8146; duplicate 994/7178; fault-free 9/9.
+Source listings are escaped and inserted after Markdown rendering. Regression tests verify exact source round trips and compile the embedded Python, addressing the former indentation defect. Lesson navigation returns to the course map and verification record.
 
-**TLC/SANY not run.** These results are from an independent exhaustive Python mirror, not TLC. Java was available but the TLC JAR could not be obtained in the original environment. See [default results](results/mirror.json), [expanded results](results/mirror-expanded.json), and [TLC status](results/tlc-status.txt).
-
-## Example counterexample: stale verification
-
-Claim A epoch 1; submit revision 1; verify revision 1; rework; claim A epoch 2; submit revision 2; seal revision 2 using revision 1's evidence. The broken gate tests whether *any* revision passed. The corrected gate tests whether the current immutable revision passed and atomically seals it.
-
-## Harness mapping
-
-Claim and Expire: transactional leases and compare-and-swap. Submit: fenced immutable Git artifact acceptance. Check: revision-specific CI. Rework: candidate invalidation. Seal: atomic acceptance and publication intent. Send: durable outbox. Apply: idempotent receiver or conditional target update. ObserveAck: receipt reconciliation. Exhaust: explicit uncertainty and escalation.
-
-## Reproduce
-
-    python check_model.py
-    python check_model.py --attempts 4 --sends 3 --output results/mirror-expanded.json
-    python run_tlc.py tla2tools.jar
-
-Obtain the JAR from https://github.com/tlaplus/tlaplus/releases/. The HTML builder uses Mistune. The original HTML's embedded Python listing has a Markdown-rendering indentation defect; use the authoritative [standalone checker](check_model.py), which was preserved byte-for-byte. The original HTML is retained unchanged.
-
-## Next lessons
-
-CrashRecovery, AgentDAG, MergeRace, VerificationQuorum, ResourceScheduler, AdaptiveHarness, and Refinement. The long-term direction is a formally specified software factory whose evolving orchestration policies preserve the authority and publication invariants, even while individual coding agents remain probabilistic.
+GitHub Actions parses all eleven modules, checks 46 TLC expectations, reruns both mirror bounds, validates the generated HTML and source hashes, and retains raw logs and summaries as short-lived artifacts. The workflow distinguishes intended property failures from tool errors and timeouts.

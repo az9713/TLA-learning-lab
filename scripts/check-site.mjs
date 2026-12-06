@@ -4,16 +4,22 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
 import {fileURLToPath} from 'node:url';
+import {loadAdvanced} from './advanced-course.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 const html=read('project-proposal.html');
 const {lessons}=JSON.parse(read('curriculum.json'));
 const {lessons:theoryLessons}=JSON.parse(read('theory.json'));
 const evidence=JSON.parse(read('verification-results.json'));
+const advanced=loadAdvanced(root);
+assert.equal(advanced.length,1);
+assert(advanced.every(l=>l.verified),'Advanced lesson verification is stale or incomplete');
 const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(path.join(root,p))).digest('hex').toUpperCase();
 assert.equal(lessons.length,10);
 assert.equal((html.match(/<button\b[^>]*role="tab"/g)||[]).length,2);
-assert.equal((html.match(/<article\b[^>]*data-project=/g)||[]).length,10);
+assert.equal((html.match(/<article\b[^>]*data-project=/g)||[]).length,11);
+assert(html.includes('lesson-11-agent-orchestration/lesson.html'));
+assert(read('verification.html').includes('id="lesson-11-verification"'));
 assert.equal((html.match(/<summary>Worked answer<\/summary>/g)||[]).length,40);
 assert.equal(theoryLessons.length,10);
 assert.equal((html.match(/class="formal-derivation"/g)||[]).length,10);
@@ -28,7 +34,7 @@ assert.equal(new Set(ids).size,ids.length,'duplicate IDs');
 for(const [,href] of html.matchAll(/\bhref="([^"]+)"/g)){
  if(/^https?:/.test(href))continue;
  if(href.startsWith('#'))assert(ids.includes(href.slice(1)),'missing anchor '+href);
- else assert(fs.existsSync(path.join(root,href)),'missing local resource '+href);
+ else assert(fs.existsSync(path.join(root,href.split('#')[0])),'missing local resource '+href);
 }
 for(const l of lessons){
  const t=theoryLessons.find(t=>t.id===l.id);
@@ -58,4 +64,4 @@ for(const id of ['tutorial-panel','projects-panel']){
  const tag=html.match(new RegExp('<div id="'+id+'"[^>]*>'))[0];
  assert(!/\bhidden\b/.test(tag),'no-JavaScript reading surface hidden');
 }
-console.log(JSON.stringify({fullLessons:10,formalDerivations:10,proofExercises:10,workedAnswers:40,modelModules:10,configurations:30,verifiedExperiments:30,allSourceHashesMatch:true,localLinks:'valid',externalAssets:0,embeddedJavaScript:'syntax valid',noJavaScriptSections:'visible'},null,2));
+console.log(JSON.stringify({foundationalLessons:10,advancedLessons:1,totalLessons:11,formalDerivations:10,proofExercises:10,coreWorkedAnswers:40,modelModules:11,configurations:38,verifiedExperiments:46,allSourceHashesMatch:true,localLinks:'valid',externalAssets:0,embeddedJavaScript:'syntax valid',noJavaScriptSections:'visible'},null,2));

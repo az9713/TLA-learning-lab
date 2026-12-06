@@ -1,25 +1,41 @@
 # TLA+ Learning Lab
 
-Read the guide online: [TLA+ Learning Lab](https://az9713.github.io/tla-plus-learning-lab/).
+Read the [HTML course](https://az9713.github.io/tla-plus-learning-lab/) or open [project-proposal.html](project-proposal.html) locally. GitHub Pages deploys from main at the repository root; index.html opens the guide.
 
-GitHub Pages deploys from `main` at the repository root. `index.html` opens the guide directly, with a visible link as a fallback.
+The guide has two accessible tabs: Tutorial and Projects (11). Ten foundational lessons introduce TLA+ to mathematically experienced newcomers; [Lesson 11](lesson-11-agent-orchestration/lesson.html) applies the ideas to coding-agent orchestration. It is linked from the course map and is a separate self-contained offline HTML page. Save the whole repository to retain all relative downloads, or both HTML pages for embedded offline reading. With JavaScript disabled, both main-guide sections remain readable.
 
-Open [project-proposal.html](project-proposal.html) in a local web browser after cloning or downloading this repository. GitHub's file view shows source rather than running the interactive page.
+The theoretical treatment includes state/action semantics, least-fixed-point reachability, temporal satisfaction, inductive strengthenings, fairness, well-founded progress and refinement. The foundational sequence has forty exercises with worked answers; Lesson 11 has seven advanced exercises. Mathematical arguments are hand-worked and distinguished from finite TLC results; no proof-assistant verification is claimed.
 
-The self-contained, offline HTML has two accessible tabs: Tutorial and 10 Beginner Projects. It now contains ten full lessons for academically experienced readers encountering TLA+ for the first time. Each lesson includes objectives, assumptions, state design, a paper exercise, complete source, a deliberate defect, a witness trace, a repair argument, fairness analysis, exercises with hints and worked answers, and an extension.
+There are eleven model modules and 38 source configurations. The [HTML verification report](verification.html) covers thirty foundational TLC experiments and sixteen Lesson 11 experiments at two bounds. Exact hashes and provenance are in verification-results.json and lesson-11-agent-orchestration/results/tlc.json.
 
-The theoretical treatment defines states and actions, least-fixed-point reachability, temporal satisfaction, inductive strengthenings, weak/strong fairness, well-founded progress arguments and behavioral refinement. Each of the ten projects has formal definitions, initialization and preservation obligations, an explicit temporal derivation, and a proof exercise. There are forty exercises with worked answers. Mathematical arguments are hand-worked and are distinguished from the thirty finite TLC experiments; no proof-assistant verification is claimed.
+## Automated checking
 
-There are ten model modules and thirty configurations in `models/`: repaired safety, deliberate invariant failure, and fair progress for each project. All thirty experiments have recorded expected outcomes with TLC 2.19 from the official 1.7.4 tools release. Narrative traces are hand-written pedagogical witnesses. See [verification.html](verification.html) for the complete result record and its limits.
+[Model-checking CI](https://github.com/az9713/tla-plus-learning-lab/actions/workflows/model-checking.yml) runs on main pushes, pull requests and manual dispatch. It:
 
-With JavaScript disabled, both guide sections remain readable. All lesson source listings are embedded in the guide, and the relative source links work when the repository is downloaded together. The initial paper exercises require no tooling.
+- Rebuilds both HTML surfaces and rejects uncommitted generated changes.
+- Checks source hashes, local links and exact embedded Python source listings.
+- Parses all eleven modules with SANY and checks 46 TLC expectations.
+- Reruns the independent Lesson 11 Python mirror at both documented bounds.
+- Retains logs and JSON summaries as artifacts for seven days.
 
-To rerun the model checks using an existing Java runtime and official tools JAR:
+The official TLC 1.7.4 release JAR is pinned by SHA-256. Actions are pinned by commit, permissions are read-only, and no secrets are needed. Named invariant violations and configured temporal failures are deliberate negative tests; parser errors, timeouts and unrelated failures do not pass.
 
-```powershell
-pwsh -File scripts/check-models.ps1 -TlcJar "PATH_TO/tla2tools.jar"
-```
+With existing Java 11+, Python 3.10+ and the official tools JAR, reproduce all TLC experiments from the repository root:
 
-The script writes raw logs and a JSON record to a temporary directory. It downloads and installs nothing. A broken invariant must fail by the expected name; parsing failures are not accepted as counterexamples.
+    python scripts/verify_models.py --jar PATH_TO/tla2tools.jar --output PATH_TO/check-results
 
-For maintenance, `curriculum.json` contains lesson text, models and configurations; `theory.json` contains the per-project formal arguments. `scripts/guide-template.html` contains the introduction and layout, and `scripts/theory-foundations.html` the shared mathematical chapter. Regenerate with `node scripts/build-course.mjs`, recheck changed models, copy the resulting JSON record to `verification-results.json`, then rebuild and run `node scripts/check-site.mjs`. Results are labeled verified only when both source and configuration hashes match. The HTML is the reader-facing course.
+This runner downloads and installs nothing. --java selects an existing runtime. The older scripts/check-models.ps1 remains available for the thirty foundational experiments.
+
+## Maintenance
+
+curriculum.json contains foundational lesson text, models and configurations; theory.json contains their formal arguments. advanced-lessons.json integrates the independently maintained Lesson 11 source and evidence. Reader-facing documentation is HTML.
+
+In a development virtual environment with Node.js and Python available:
+
+    python -m pip install -r requirements-dev.txt
+    node scripts/build-course.mjs
+    python lesson-11-agent-orchestration/build_html.py
+    node scripts/check-site.mjs
+    python -m unittest discover -s tests -v
+
+Recheck changed models before replacing a published verification record. Builds label a result verified only when current source and configuration hashes match the recorded evidence. CI retains fresh run evidence as artifacts without rewriting historical records on every run.

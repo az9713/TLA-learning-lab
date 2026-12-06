@@ -1,7 +1,7 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lesson 11 | Verified coding-agent orchestration</title><style>*{box-sizing:border-box}html{scroll-behavior:smooth;color-scheme:dark}body{margin:0;background:#0b1421;color:#e0e9f3;font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1080px;margin:auto;padding:32px 28px 70px}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.13;letter-spacing:-.04em;color:#f2f7ff;margin:24px 0}h2{font-size:1.65rem;line-height:1.25;border-top:1px solid #34465b;padding-top:28px;margin-top:46px;color:#d3e5fc;scroll-margin-top:18px}h3{font-size:1.22rem;color:#a9cbef;margin:28px 0 10px}h4{font-size:1.05rem;color:#b7d7f5;margin-bottom:8px}a{color:#8ac6ff}p{margin:12px 0}strong{color:#f2f7ff}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 20px;padding:18px 0;border-bottom:1px solid #34465b}nav a{font-size:.9rem;text-decoration:none}nav a:hover{text-decoration:underline}.eyebrow{letter-spacing:.15em;color:#91afd0;font-weight:700;font-size:.78rem;text-transform:uppercase}.table-scroll{overflow:auto;margin:18px 0}table{border-collapse:collapse;width:100%;font-size:.91rem;background:#111e2e}th,td{padding:10px 12px;border-bottom:1px solid #2c4055;text-align:left;vertical-align:top}th{background:#1a2c43;color:#d9e9ff}tr:nth-child(even){background:#142235}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.88em;color:#c4e2ff;overflow-wrap:anywhere}pre{background:#070f1b;border:1px solid #30445d;padding:16px;overflow:auto;border-radius:8px;line-height:1.45;tab-size:2}pre code{overflow-wrap:normal;white-space:pre;color:#d4e6f8}details{border:1px solid #34465b;border-radius:8px;margin:12px 0;padding:12px 16px;background:#111e2e}summary{cursor:pointer;font-weight:650;color:#cbe0fb}details[open] summary{margin-bottom:12px}.diagram{overflow:auto;background:#111e2e;border:1px solid #34465b;border-radius:8px;padding:12px}.diagram svg{display:block;width:100%;min-width:650px}footer{margin-top:48px;color:#91a8bf;font-size:.9rem}li{margin:5px 0} @media(max-width:600px){main{padding:20px 15px 40px}th,td{padding:8px}h2{font-size:1.4rem}} @media print{body{background:white;color:#111;color-scheme:light}main{max-width:none;padding:0}h1,h2,h3,h4,strong,code,summary{color:#111}table,th,tr:nth-child(even),details,pre{background:white;color:#111}pre code{color:#111}nav{display:none}}</style></head><body><main><div class="eyebrow">TLA+ learning lab / advanced extension</div><nav aria-label="Lesson navigation"><a href="#section-1">1. Starting point: your existing curriculum</a><a href="#section-2">2. System and threat model</a><a href="#section-3">3. From protocol to TLA+</a><a href="#section-4">4. Safety argument: inductive strengthening</a><a href="#section-5">5. Liveness: termination is not successful completion</a><a href="#section-6">6. Model checking laboratory</a><a href="#section-7">7. Worked exercises (try first, then reveal)</a><a href="#section-8">8. Production mapping: from specification to a solo software factory</a><a href="#section-9">9. Unknown unknowns: where to extend next</a><a href="#section-10">10. Source appendix and reproducibility</a></nav><h1>Lesson 11 · Verified coding-agent orchestration</h1>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lesson 11 | Verified coding-agent orchestration</title><style>*{box-sizing:border-box}html{scroll-behavior:smooth;color-scheme:dark}body{margin:0;background:#0b1421;color:#e0e9f3;font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1080px;margin:auto;padding:32px 28px 70px}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.13;letter-spacing:-.04em;color:#f2f7ff;margin:24px 0}h2{font-size:1.65rem;line-height:1.25;border-top:1px solid #34465b;padding-top:28px;margin-top:46px;color:#d3e5fc;scroll-margin-top:18px}h3{font-size:1.22rem;color:#a9cbef;margin:28px 0 10px}h4{font-size:1.05rem;color:#b7d7f5;margin-bottom:8px}a{color:#8ac6ff}p{margin:12px 0}strong{color:#f2f7ff}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 20px;padding:18px 0;border-bottom:1px solid #34465b}nav a{font-size:.9rem;text-decoration:none}nav a:hover{text-decoration:underline}.eyebrow{letter-spacing:.15em;color:#91afd0;font-weight:700;font-size:.78rem;text-transform:uppercase}.table-scroll{overflow:auto;margin:18px 0}table{border-collapse:collapse;width:100%;font-size:.91rem;background:#111e2e}th,td{padding:10px 12px;border-bottom:1px solid #2c4055;text-align:left;vertical-align:top}th{background:#1a2c43;color:#d9e9ff}tr:nth-child(even){background:#142235}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.88em;color:#c4e2ff;overflow-wrap:anywhere}pre{background:#070f1b;border:1px solid #30445d;padding:16px;overflow:auto;border-radius:8px;line-height:1.45;tab-size:2}pre code{overflow-wrap:normal;white-space:pre;color:#d4e6f8}details{border:1px solid #34465b;border-radius:8px;margin:12px 0;padding:12px 16px;background:#111e2e}summary{cursor:pointer;font-weight:650;color:#cbe0fb}details[open] summary{margin-bottom:12px}.diagram{overflow:auto;background:#111e2e;border:1px solid #34465b;border-radius:8px;padding:12px}.diagram svg{display:block;width:100%;min-width:650px}footer{margin-top:48px;color:#91a8bf;font-size:.9rem}li{margin:5px 0} @media(max-width:600px){main{padding:20px 15px 40px}th,td{padding:8px}h2{font-size:1.4rem}} @media print{body{background:white;color:#111;color-scheme:light}main{max-width:none;padding:0}h1,h2,h3,h4,strong,code,summary{color:#111}table,th,tr:nth-child(even),details,pre{background:white;color:#111}pre code{color:#111}nav{display:none}}</style></head><body><main><div class="eyebrow">TLA+ learning lab / advanced extension</div><p><a href="../project-proposal.html#lesson-11-agent-orchestration">Back to all eleven projects</a> · <a href="../verification.html#lesson-11-verification">Course verification report</a></p><nav aria-label="Lesson navigation"><a href="#section-1">1. Starting point: your existing curriculum</a><a href="#section-2">2. System and threat model</a><a href="#section-3">3. From protocol to TLA+</a><a href="#section-4">4. Safety argument: inductive strengthening</a><a href="#section-5">5. Liveness: termination is not successful completion</a><a href="#section-6">6. Model checking laboratory</a><a href="#section-7">7. Worked exercises (try first, then reveal)</a><a href="#section-8">8. Production mapping: from specification to a solo software factory</a><a href="#section-9">9. Unknown unknowns: where to extend next</a><a href="#section-10">10. Source appendix and reproducibility</a></nav><h1>Lesson 11 · Verified coding-agent orchestration</h1>
 <p><strong>Advanced TLA+ lab | 3–5 hours | Prerequisites: projects 09 and 10</strong></p>
 <p>A coding agent is an unreliable distributed worker, not the authority that decides what ships. A successful run, a passing test, and a successful publication are three different events. This lesson makes those distinctions executable.</p>
-<p><strong>Verification status:</strong> Independent finite-state exploration completed, all eight cases behaved as expected at two bounds. TLC itself was not available; the TLA+ source and configurations are supplied but have not been parsed or executed by TLC. No changes were made to the original repository.</p>
+<p><strong>Verification status:</strong> SANY parsing and semantic analysis completed. All eight TLC configurations produced their expected outcomes at both documented bounds (16 experiments). The independent Python checker also has matching outcomes. Mathematical proofs remain hand-worked; no proof-assistant verification is claimed.</p>
 <h2 id="section-1">1. Starting point: your existing curriculum</h2>
 <p>Read-only source: <a href="https://github.com/az9713/tla-plus-learning-lab/blob/main/curriculum.json">curriculum.json on main</a>, Git blob <code>d3ea11cc1c8915d9a67099d72aa720a3172cd867</code>. The following mapping comes from the retrieved entries, not from assumptions about the project names.</p>
 <div class="table-scroll"><table>
@@ -292,10 +292,10 @@
 <p>In <code>nofault</code>, Expire, Rework, Drop, LoseAck and failed Check are disabled. By H1, the first claim has a valid submit enabled. Fairness forces Claim → Submit → passing Check → Seal → Send → Apply → ObserveAck. Since A,S≥1, GiveUp and Exhaust cannot be reached along this path. Thus <code>FairSpec ∧ Mode=nofault ⇒ Success</code>. This is a deliberately idealized availability assumption, not a claim that a real coding agent always produces correct code. In <code>ok</code>, all A attempts can expire, or all S messages/acks can be lost, even under weak fairness. A terminal failure/uncertainty is fair and falsifies Success.</p>
 <p>The practical interpretation: a deadline, timeout, bounded retry budget and reconciliation process can guarantee an outcome classification if their scheduling assumptions hold; they do not guarantee that an impossible coding task succeeds.</p>
 <h2 id="section-6">6. Model checking laboratory</h2>
-<p>Install Java 11+ and obtain <code>tla2tools.jar</code> from <a href="https://github.com/tlaplus/tlaplus/releases/">official TLA+ releases</a>. The <a href="https://github.com/tlaplus/tlaplus/blob/master/USE.md">official CLI instructions</a> describe running TLC and SANY. Extract the source bundle. Open the lab directory in VS Code or Git Bash/PowerShell. From the root:</p>
+<p>To reproduce the checks, use an existing Java 11+ runtime and obtain <code>tla2tools.jar</code> from <a href="https://github.com/tlaplus/tlaplus/releases/">official TLA+ releases</a>. The <a href="https://github.com/tlaplus/tlaplus/blob/master/USE.md">official CLI instructions</a> describe running TLC and SANY. Clone or download the complete learning-lab repository. Open this lesson directory in a terminal:</p>
 <pre><code class="language-sh">python check_model.py
 python check_model.py --attempts 4 --sends 3 --output results/mirror-expanded.json
-python run_tlc.py tla2tools.jar
+python run_tlc.py PATH_TO/tla2tools.jar --expanded
 </code></pre>
 <p>For individual runs, change to <code>models/</code>:</p>
 <pre><code class="language-sh">java -cp ../tla2tools.jar tla2sany.SANY AgentOrchestration.tla
@@ -305,7 +305,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </code></pre>
 <p>The negative cases deliberately return violations. <code>run_tlc.py</code> captures actual exit codes and full logs, distinguishing expected named violations from syntax errors, tool errors and unexpected results. Default timeout is 180 seconds per case, configurable with <code>--timeout</code>. Do not disable deadlock checking. No symmetry reduction or state constraints are used. TLC's exact generated-state counts can differ from the mirror; this is not a claim of TLC equivalence.</p>
 <h3>Actual vs expected results</h3>
-<p>All eight configurations use A,B workers, 3 attempts, 2 sends. A second mirror run uses 4 attempts, 3 sends. <strong>Actual below means Python mirror; TLC status is NOT RUN for all eight.</strong></p>
+<p>All eight configurations use A,B workers, 3 attempts and 2 sends by default. The expanded experiment sets 4 attempts and 3 sends. Both the independent mirror and TLC were run at both bounds. A counterexample is the expected successful outcome for the five negative configurations; it is not a parser or tool failure.</p>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -314,73 +314,82 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
   <th>Expected</th>
   <th>Mirror 3/2</th>
   <th>Mirror 4/3</th>
-  <th>TLC</th>
+  <th>TLC 3/2</th>
+  <th>TLC 4/3</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-  <td><code>safe.cfg</code></td>
+  <td>safe.cfg</td>
   <td>All safety invariants</td>
   <td>PASS</td>
   <td>PASS</td>
   <td>PASS</td>
-  <td>NOT RUN</td>
+  <td>PASS</td>
+  <td>PASS</td>
 </tr>
 <tr>
-  <td><code>live.cfg</code></td>
+  <td>live.cfg</td>
   <td>Fair terminal progress</td>
   <td>PASS</td>
   <td>PASS</td>
   <td>PASS</td>
-  <td>NOT RUN</td>
+  <td>PASS</td>
+  <td>PASS</td>
 </tr>
 <tr>
-  <td><code>broken-stale.cfg</code></td>
+  <td>broken-stale.cfg</td>
   <td>NoStale</td>
   <td>FAIL</td>
   <td>FAIL</td>
   <td>FAIL</td>
-  <td>NOT RUN</td>
+  <td>COUNTEREXAMPLE</td>
+  <td>COUNTEREXAMPLE</td>
 </tr>
 <tr>
-  <td><code>broken-gate.cfg</code></td>
+  <td>broken-gate.cfg</td>
   <td>RevisionGate</td>
   <td>FAIL</td>
   <td>FAIL</td>
   <td>FAIL</td>
-  <td>NOT RUN</td>
+  <td>COUNTEREXAMPLE</td>
+  <td>COUNTEREXAMPLE</td>
 </tr>
 <tr>
-  <td><code>broken-dup.cfg</code></td>
+  <td>broken-dup.cfg</td>
   <td>AtMostOne</td>
   <td>FAIL</td>
   <td>FAIL</td>
   <td>FAIL</td>
-  <td>NOT RUN</td>
+  <td>COUNTEREXAMPLE</td>
+  <td>COUNTEREXAMPLE</td>
 </tr>
 <tr>
-  <td><code>unfair.cfg</code></td>
+  <td>unfair.cfg</td>
   <td>Progress without fairness</td>
   <td>FAIL</td>
   <td>FAIL</td>
   <td>FAIL</td>
-  <td>NOT RUN</td>
+  <td>COUNTEREXAMPLE</td>
+  <td>COUNTEREXAMPLE</td>
 </tr>
 <tr>
-  <td><code>success.cfg</code></td>
+  <td>success.cfg</td>
   <td>Success, no faults</td>
   <td>PASS</td>
   <td>PASS</td>
   <td>PASS</td>
-  <td>NOT RUN</td>
+  <td>PASS</td>
+  <td>PASS</td>
 </tr>
 <tr>
-  <td><code>overclaim.cfg</code></td>
+  <td>overclaim.cfg</td>
   <td>Success, faults allowed</td>
   <td>FAIL</td>
   <td>FAIL</td>
   <td>FAIL</td>
-  <td>NOT RUN</td>
+  <td>COUNTEREXAMPLE</td>
+  <td>COUNTEREXAMPLE</td>
 </tr>
 </tbody>
 </table></div>
@@ -398,7 +407,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </thead>
 <tbody>
 <tr>
-  <td><code>ok</code></td>
+  <td>ok</td>
   <td style="text-align:right">870</td>
   <td style="text-align:right">1,493</td>
   <td style="text-align:right">5,306</td>
@@ -407,7 +416,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
   <td>True / True</td>
 </tr>
 <tr>
-  <td><code>stale</code></td>
+  <td>stale</td>
   <td style="text-align:right">1,484</td>
   <td style="text-align:right">2,517</td>
   <td style="text-align:right">11,806</td>
@@ -416,7 +425,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
   <td>True / True</td>
 </tr>
 <tr>
-  <td><code>gate</code></td>
+  <td>gate</td>
   <td style="text-align:right">1,150</td>
   <td style="text-align:right">1,893</td>
   <td style="text-align:right">8,146</td>
@@ -425,7 +434,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
   <td>True / True</td>
 </tr>
 <tr>
-  <td><code>dup</code></td>
+  <td>dup</td>
   <td style="text-align:right">994</td>
   <td style="text-align:right">1,648</td>
   <td style="text-align:right">7,178</td>
@@ -434,7 +443,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
   <td>True / True</td>
 </tr>
 <tr>
-  <td><code>nofault</code></td>
+  <td>nofault</td>
   <td style="text-align:right">9</td>
   <td style="text-align:right">10</td>
   <td style="text-align:right">9</td>
@@ -444,10 +453,10 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 </tbody>
 </table></div>
-<p>The environment had OpenJDK 21.0.12.1 but no TLC JAR. Direct GitHub download failed due to DNS; the alternate binary retrieval also failed. No SANY parser, TLC execution or TLAPS checking occurred. Therefore the provided <code>.tla</code> and <code>.cfg</code> files are intended to be runnable but remain unvalidated by the actual toolchain.</p>
+<p>SANY parsed and semantically analyzed the module. TLC 2.19 from the official 1.7.4 release produced all 16 expected outcomes at bounds 3/2 and 4/3. Recorded at 2026-12-06T16:00:04.252865+00:00. One worker; deadlock checking enabled. JAR SHA-256: 936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88. <a href="results/tlc.json">Exact source hashes and results</a>. These finite checks are distinct from the hand-worked proof and the independent Python mirror.</p>
 <p>The independent Python program enumerates all reachable states using BFS and records shortest witnesses for each violated invariant. It checks for explicit deadlocks and uses Kahn's topological algorithm to establish the non-stuttering graph is a DAG for each explored mode and bound. Any infinite behavior then eventually stutters; a stuttering suffix is fair iff none of the WF groups has a nonstuttering transition enabled. The temporal checker applies this criterion only when the graph is acyclic. The targets are absorbing. This constitutes a complete check of those temporal claims for the <strong>mirror's finite graph</strong>, not an interpretation of TLA+ syntax. Full JSON contains state-by-state traces, counts and phase distributions. No dependencies outside Python standard library.</p>
-<h3>Actual shortest counterexamples at default bounds</h3>
-<h4>Stale authority · NoStale</h4>
+<h3>Shortest mirror witnesses at default bounds</h3>
+<h4>Stale authority — NoStale</h4>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -463,7 +472,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 <tbody>
 <tr>
   <td style="text-align:right">0</td>
-  <td><code>Init</code></td>
+  <td>Init</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>0</code></td>
   <td><code>[]</code></td>
@@ -472,7 +481,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">1</td>
-  <td><code>Claim(A)</code></td>
+  <td>Claim(A)</td>
   <td><code>&quot;running&quot;</code></td>
   <td><code>1</code></td>
   <td><code>[[&quot;A&quot;,1]]</code></td>
@@ -481,7 +490,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">2</td>
-  <td><code>Expire</code></td>
+  <td>Expire</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>1</code></td>
   <td><code>[[&quot;A&quot;,1]]</code></td>
@@ -490,7 +499,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">3</td>
-  <td><code>Claim(A)</code></td>
+  <td>Claim(A)</td>
   <td><code>&quot;running&quot;</code></td>
   <td><code>2</code></td>
   <td><code>[[&quot;A&quot;,1],[&quot;A&quot;,2]]</code></td>
@@ -499,7 +508,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">4</td>
-  <td><code>Submit(A,1)</code></td>
+  <td>Submit(A,1)</td>
   <td><code>&quot;review&quot;</code></td>
   <td><code>2</code></td>
   <td><code>[[&quot;A&quot;,2]]</code></td>
@@ -508,7 +517,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 </tbody>
 </table></div>
-<h4>Mismatched revision · RevisionGate</h4>
+<h4>Mismatched revision — RevisionGate</h4>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -524,7 +533,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 <tbody>
 <tr>
   <td style="text-align:right">0</td>
-  <td><code>Init</code></td>
+  <td>Init</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>0</code></td>
   <td><code>[]</code></td>
@@ -533,7 +542,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">1</td>
-  <td><code>Claim(A)</code></td>
+  <td>Claim(A)</td>
   <td><code>&quot;running&quot;</code></td>
   <td><code>0</code></td>
   <td><code>[]</code></td>
@@ -542,7 +551,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">2</td>
-  <td><code>Submit(A,1)</code></td>
+  <td>Submit(A,1)</td>
   <td><code>&quot;review&quot;</code></td>
   <td><code>1</code></td>
   <td><code>[1]</code></td>
@@ -551,7 +560,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">3</td>
-  <td><code>Check(1,True)</code></td>
+  <td>Check(1,True)</td>
   <td><code>&quot;review&quot;</code></td>
   <td><code>1</code></td>
   <td><code>[]</code></td>
@@ -560,7 +569,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">4</td>
-  <td><code>Rework</code></td>
+  <td>Rework</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>0</code></td>
   <td><code>[]</code></td>
@@ -569,7 +578,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">5</td>
-  <td><code>Claim(A)</code></td>
+  <td>Claim(A)</td>
   <td><code>&quot;running&quot;</code></td>
   <td><code>0</code></td>
   <td><code>[]</code></td>
@@ -578,7 +587,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">6</td>
-  <td><code>Submit(A,2)</code></td>
+  <td>Submit(A,2)</td>
   <td><code>&quot;review&quot;</code></td>
   <td><code>2</code></td>
   <td><code>[2]</code></td>
@@ -587,7 +596,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">7</td>
-  <td><code>Seal</code></td>
+  <td>Seal</td>
   <td><code>&quot;publishing&quot;</code></td>
   <td><code>2</code></td>
   <td><code>[2]</code></td>
@@ -596,7 +605,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 </tbody>
 </table></div>
-<h4>Lost ACK · AtMostOne</h4>
+<h4>Lost ACK — AtMostOne</h4>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -614,7 +623,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 <tbody>
 <tr>
   <td style="text-align:right">0</td>
-  <td><code>Init</code></td>
+  <td>Init</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>0</code></td>
   <td><code>0</code></td>
@@ -625,7 +634,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">1</td>
-  <td><code>Claim(A)</code></td>
+  <td>Claim(A)</td>
   <td><code>&quot;running&quot;</code></td>
   <td><code>0</code></td>
   <td><code>0</code></td>
@@ -636,7 +645,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">2</td>
-  <td><code>Submit(A,1)</code></td>
+  <td>Submit(A,1)</td>
   <td><code>&quot;review&quot;</code></td>
   <td><code>0</code></td>
   <td><code>0</code></td>
@@ -647,7 +656,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">3</td>
-  <td><code>Check(1,True)</code></td>
+  <td>Check(1,True)</td>
   <td><code>&quot;review&quot;</code></td>
   <td><code>0</code></td>
   <td><code>0</code></td>
@@ -658,7 +667,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">4</td>
-  <td><code>Seal</code></td>
+  <td>Seal</td>
   <td><code>&quot;publishing&quot;</code></td>
   <td><code>1</code></td>
   <td><code>0</code></td>
@@ -669,7 +678,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">5</td>
-  <td><code>Send</code></td>
+  <td>Send</td>
   <td><code>&quot;publishing&quot;</code></td>
   <td><code>1</code></td>
   <td><code>1</code></td>
@@ -680,7 +689,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">6</td>
-  <td><code>Apply</code></td>
+  <td>Apply</td>
   <td><code>&quot;publishing&quot;</code></td>
   <td><code>1</code></td>
   <td><code>1</code></td>
@@ -691,7 +700,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">7</td>
-  <td><code>LoseAck</code></td>
+  <td>LoseAck</td>
   <td><code>&quot;publishing&quot;</code></td>
   <td><code>1</code></td>
   <td><code>1</code></td>
@@ -702,7 +711,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">8</td>
-  <td><code>Send</code></td>
+  <td>Send</td>
   <td><code>&quot;publishing&quot;</code></td>
   <td><code>1</code></td>
   <td><code>2</code></td>
@@ -713,7 +722,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 <tr>
   <td style="text-align:right">9</td>
-  <td><code>Apply</code></td>
+  <td>Apply</td>
   <td><code>&quot;publishing&quot;</code></td>
   <td><code>1</code></td>
   <td><code>2</code></td>
@@ -724,7 +733,7 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 </tr>
 </tbody>
 </table></div>
-<h4>No fairness · Progress</h4>
+<h4>No fairness — Progress</h4>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -737,19 +746,19 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 <tbody>
 <tr>
   <td style="text-align:right">0</td>
-  <td><code>Init</code></td>
+  <td>Init</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>0</code></td>
 </tr>
 <tr>
   <td style="text-align:right">1</td>
-  <td><code>STUTTER forever</code></td>
+  <td>STUTTER forever</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>0</code></td>
 </tr>
 </tbody>
 </table></div>
-<h4>Fair failure · Success</h4>
+<h4>Fair failure — Success</h4>
 <div class="table-scroll"><table>
 <thead>
 <tr>
@@ -763,63 +772,63 @@ java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrche
 <tbody>
 <tr>
   <td style="text-align:right">0</td>
-  <td><code>Init</code></td>
+  <td>Init</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>0</code></td>
   <td><code>0</code></td>
 </tr>
 <tr>
   <td style="text-align:right">1</td>
-  <td><code>Claim(A)</code></td>
+  <td>Claim(A)</td>
   <td><code>&quot;running&quot;</code></td>
   <td><code>1</code></td>
   <td><code>0</code></td>
 </tr>
 <tr>
   <td style="text-align:right">2</td>
-  <td><code>Expire</code></td>
+  <td>Expire</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>1</code></td>
   <td><code>0</code></td>
 </tr>
 <tr>
   <td style="text-align:right">3</td>
-  <td><code>Claim(A)</code></td>
+  <td>Claim(A)</td>
   <td><code>&quot;running&quot;</code></td>
   <td><code>2</code></td>
   <td><code>0</code></td>
 </tr>
 <tr>
   <td style="text-align:right">4</td>
-  <td><code>Expire</code></td>
+  <td>Expire</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>2</code></td>
   <td><code>0</code></td>
 </tr>
 <tr>
   <td style="text-align:right">5</td>
-  <td><code>Claim(A)</code></td>
+  <td>Claim(A)</td>
   <td><code>&quot;running&quot;</code></td>
   <td><code>3</code></td>
   <td><code>0</code></td>
 </tr>
 <tr>
   <td style="text-align:right">6</td>
-  <td><code>Expire</code></td>
+  <td>Expire</td>
   <td><code>&quot;queued&quot;</code></td>
   <td><code>3</code></td>
   <td><code>0</code></td>
 </tr>
 <tr>
   <td style="text-align:right">7</td>
-  <td><code>GiveUp</code></td>
+  <td>GiveUp</td>
   <td><code>&quot;failed&quot;</code></td>
   <td><code>3</code></td>
   <td><code>0</code></td>
 </tr>
 <tr>
   <td style="text-align:right">8</td>
-  <td><code>STUTTER forever</code></td>
+  <td>STUTTER forever</td>
   <td><code>&quot;failed&quot;</code></td>
   <td><code>3</code></td>
   <td><code>0</code></td>
@@ -988,8 +997,8 @@ WHERE job_id=:job AND phase='running' AND epoch=:epoch
 <p>The model makes one job and one publication intent finite. The next high-value research challenge is compositional verification of a coding-agent factory: many tasks, a DAG of dependencies, cancellation, multiple shared targets, and resource constraints. Model the parent/child handoff so downstream verification is invalidated when upstream artifacts change. Separate proof of authorization from proof of artifact correctness; passing tests establishes evidence under a policy, not semantic correctness of arbitrary code. Introduce untrusted worker behavior and make publishing credentials inaccessible to workers; otherwise an agent can bypass every modeled gate. Add policy versioning, verifier identity, and crash/recovery, then prove a refinement to this simpler model where possible.</p>
 <p>A practical capstone: implement a minimal coordinator with SQLite or PostgreSQL, isolated worktrees, a fake receiver with durable idempotency records and fault injection. First reproduce all three negative traces in the real harness. Then repair them and replay the same tests. Finally write a second model with durable vs volatile state, multiple jobs and a target CAS. This is a stronger foundation for an agent orchestration framework than a more elaborate prompting framework alone.</p>
 <h2 id="section-10">10. Source appendix and reproducibility</h2>
-<p>The following module and configs are embedded so this HTML remains usable offline. The ZIP contains the same source, lesson Markdown, both complete mirror reports, checker and TLC runner. No repository writes or external publication occurred.</p>
-<details class="source"><summary>models/AgentOrchestration.tla</summary><pre><code>---------------------- MODULE AgentOrchestration ----------------------
+<p>The following module, configurations, checkers and result records are embedded so this HTML remains usable offline. Download links point to the authoritative source files in this repository. The escaped source blocks are inserted after Markdown rendering so their whitespace and indentation remain intact. Raw TLC logs are retained by the runner and uploaded as CI artifacts; the published JSON records contain source hashes and outcomes without local machine paths.</p>
+<details class="source" data-source="models/AgentOrchestration.tla"><summary>models/AgentOrchestration.tla</summary><p><a href="models/AgentOrchestration.tla" download>Download source</a></p><pre><code>---------------------- MODULE AgentOrchestration ----------------------
 EXTENDS Naturals, FiniteSets
 CONSTANTS Workers, MaxAttempts, MaxSends, Mode
 ASSUME /\ Workers # {} /\ MaxAttempts \in Nat \ {0}
@@ -1100,7 +1109,7 @@ Progress == &lt;&gt;Terminal
 Success == &lt;&gt;(s.phase = &quot;done&quot;)
 =======================================================================
 </code></pre></details>
-<details class="source"><summary>models/broken-dup.cfg</summary><pre><code>CONSTANTS
+<details class="source" data-source="models/broken-dup.cfg"><summary>models/broken-dup.cfg</summary><p><a href="models/broken-dup.cfg" download>Download source</a></p><pre><code>CONSTANTS
   Workers = {&quot;A&quot;, &quot;B&quot;}
   MaxAttempts = 3
   MaxSends = 2
@@ -1109,7 +1118,7 @@ SPECIFICATION Spec
 INVARIANT TypeOK
 INVARIANT AtMostOne
 </code></pre></details>
-<details class="source"><summary>models/broken-gate.cfg</summary><pre><code>CONSTANTS
+<details class="source" data-source="models/broken-gate.cfg"><summary>models/broken-gate.cfg</summary><p><a href="models/broken-gate.cfg" download>Download source</a></p><pre><code>CONSTANTS
   Workers = {&quot;A&quot;, &quot;B&quot;}
   MaxAttempts = 3
   MaxSends = 2
@@ -1118,7 +1127,7 @@ SPECIFICATION Spec
 INVARIANT TypeOK
 INVARIANT RevisionGate
 </code></pre></details>
-<details class="source"><summary>models/broken-stale.cfg</summary><pre><code>CONSTANTS
+<details class="source" data-source="models/broken-stale.cfg"><summary>models/broken-stale.cfg</summary><p><a href="models/broken-stale.cfg" download>Download source</a></p><pre><code>CONSTANTS
   Workers = {&quot;A&quot;, &quot;B&quot;}
   MaxAttempts = 3
   MaxSends = 2
@@ -1127,7 +1136,7 @@ SPECIFICATION Spec
 INVARIANT TypeOK
 INVARIANT NoStale
 </code></pre></details>
-<details class="source"><summary>models/live.cfg</summary><pre><code>CONSTANTS
+<details class="source" data-source="models/live.cfg"><summary>models/live.cfg</summary><p><a href="models/live.cfg" download>Download source</a></p><pre><code>CONSTANTS
   Workers = {&quot;A&quot;, &quot;B&quot;}
   MaxAttempts = 3
   MaxSends = 2
@@ -1137,7 +1146,7 @@ INVARIANT TypeOK
 INVARIANT Safety
 PROPERTY Progress
 </code></pre></details>
-<details class="source"><summary>models/overclaim.cfg</summary><pre><code>CONSTANTS
+<details class="source" data-source="models/overclaim.cfg"><summary>models/overclaim.cfg</summary><p><a href="models/overclaim.cfg" download>Download source</a></p><pre><code>CONSTANTS
   Workers = {&quot;A&quot;, &quot;B&quot;}
   MaxAttempts = 3
   MaxSends = 2
@@ -1147,7 +1156,7 @@ INVARIANT TypeOK
 INVARIANT Safety
 PROPERTY Success
 </code></pre></details>
-<details class="source"><summary>models/safe.cfg</summary><pre><code>CONSTANTS
+<details class="source" data-source="models/safe.cfg"><summary>models/safe.cfg</summary><p><a href="models/safe.cfg" download>Download source</a></p><pre><code>CONSTANTS
   Workers = {&quot;A&quot;, &quot;B&quot;}
   MaxAttempts = 3
   MaxSends = 2
@@ -1156,7 +1165,7 @@ SPECIFICATION Spec
 INVARIANT TypeOK
 INVARIANT Safety
 </code></pre></details>
-<details class="source"><summary>models/success.cfg</summary><pre><code>CONSTANTS
+<details class="source" data-source="models/success.cfg"><summary>models/success.cfg</summary><p><a href="models/success.cfg" download>Download source</a></p><pre><code>CONSTANTS
   Workers = {&quot;A&quot;, &quot;B&quot;}
   MaxAttempts = 3
   MaxSends = 2
@@ -1166,7 +1175,7 @@ INVARIANT TypeOK
 INVARIANT Safety
 PROPERTY Success
 </code></pre></details>
-<details class="source"><summary>models/unfair.cfg</summary><pre><code>CONSTANTS
+<details class="source" data-source="models/unfair.cfg"><summary>models/unfair.cfg</summary><p><a href="models/unfair.cfg" download>Download source</a></p><pre><code>CONSTANTS
   Workers = {&quot;A&quot;, &quot;B&quot;}
   MaxAttempts = 3
   MaxSends = 2
@@ -1176,7 +1185,7 @@ INVARIANT TypeOK
 INVARIANT Safety
 PROPERTY Progress
 </code></pre></details>
-<details class="source"><summary>check_model.py</summary><pre><code>&quot;&quot;&quot;Independent explicit-state mirror of AgentOrchestration.tla, not a TLA+ interpreter.
+<details class="source" data-source="check_model.py"><summary>check_model.py</summary><p><a href="check_model.py" download>Download source</a></p><pre><code>&quot;&quot;&quot;Independent explicit-state mirror of AgentOrchestration.tla, not a TLA+ interpreter.
 Python 3.10+; standard library only. Check all reachable states, actual deadlocks,
 non-stuttering cycles, and fair stuttering counterexamples for this finite graph.
 &quot;&quot;&quot;
@@ -1185,183 +1194,348 @@ from collections import deque, Counter
 from pathlib import Path
 import argparse, json
 
-<p>@dataclass(frozen=True)
+@dataclass(frozen=True)
 class State:
-phase: str = 'queued'
-epoch: int = 0
-tickets: frozenset = frozenset()
-current: int = 0
-pending: frozenset = frozenset()
-passed: frozenset = frozenset()
-rejected: frozenset = frozenset()
-stale: bool = False
-sealed: int = 0
-sent: int = 0
-wire: bool = False
-ack: bool = False
-seen: bool = False
-effects: int = 0
-effectRev: int = 0</p>
-<p>TERMINAL = {'done', 'failed', 'uncertain'}
-ACTIVE = {'queued', 'running', 'review'}
-GROUPS = {'ClaimAny','RunResolve','CheckAny','ReviewResolve','GiveUp','SendOrFinish','DeliverOrDrop','AckOrLose'}
-WORKERS = ('A','B')</p>
-<p>def successors(s, mode, a, b):
-def edge(group, label, **kw):
-return group, label, replace(s, **kw)
-nf = mode == 'nofault'
-if s.phase == 'queued':
-if s.epoch &lt; a:
-for w in WORKERS:
-yield edge('ClaimAny', f'Claim({w})', phase='running', epoch=s.epoch+1, tickets=s.tickets|{(w,s.epoch+1)})
-else:
-yield edge('GiveUp','GiveUp',phase='failed')
-if s.phase == 'running':
-if not nf:
-yield edge('RunResolve','Expire',phase='queued')
-for t in sorted(s.tickets):
-auth = t[1] == s.epoch
-if mode == 'stale' or auth:
-yield edge('RunResolve',f'Submit({t[0]},{t[1]})', phase='review',current=t[1],tickets=s.tickets-{t},pending=s.pending|{t[1]},stale=s.stale or not auth)
-if s.phase in ACTIVE:
-for r in sorted(s.pending):
-for ok in ((True,) if nf else (True,False)):
-yield edge('CheckAny',f'Check({r},{ok})',pending=s.pending-{r},passed=s.passed|({r} if ok else set()),rejected=s.rejected|(set() if ok else {r}))
-if s.phase == 'review':
-if not nf:
-yield edge('ReviewResolve','Rework',phase='queued',current=0)
-if (bool(s.passed) if mode=='gate' else s.current in s.passed):
-yield edge('ReviewResolve','Seal',phase='publishing',sealed=s.current)
-if s.phase == 'publishing':
-if not s.wire and not s.ack:
-if s.sent &lt; b:
-yield edge('SendOrFinish','Send',sent=s.sent+1,wire=True)
-else:
-yield edge('SendOrFinish','Exhaust',phase='uncertain')
-if s.wire:
-yield edge('DeliverOrDrop','Apply',wire=False,ack=True,seen=True,effects=s.effects+int(mode=='dup' or not s.seen),effectRev=s.sealed)
-if not nf:
-yield edge('DeliverOrDrop','Drop',wire=False)
-if s.ack:
-yield edge('AckOrLose','ObserveAck',phase='done')
-if not nf:
-yield edge('AckOrLose','LoseAck',ack=False)
-if s.phase in TERMINAL:
-yield 'Finish','Finish',s</p>
-<p>def invariants(s,a,b):
-epochs = set(range(1,a+1))
-typeok = (s.phase in ACTIVE|TERMINAL|{'publishing'} and 0&lt;=s.epoch&lt;=a and
-s.tickets&lt;= {(w,r) for w in WORKERS for r in epochs} and
-0&lt;=s.current&lt;=a and 0&lt;=s.sealed&lt;=a and
-all(x&lt;=epochs for x in (s.pending,s.passed,s.rejected)) and
-all(type(x) is bool for x in (s.stale,s.wire,s.ack,s.seen)) and
-0&lt;=s.sent&lt;=b and 0&lt;=s.effects&lt;=b and 0&lt;=s.effectRev&lt;=a)
-structural = (all(r&lt;=s.epoch for w,r in s.tickets) and
-all(r&lt;=s.epoch for r in s.pending|s.passed|s.rejected) and
-not (s.pending&amp;s.passed or s.pending&amp;s.rejected or s.passed&amp;s.rejected) and
-(s.current in epochs if s.phase in {'review','publishing','done','uncertain'} else s.current==0) and
-((s.phase in {'publishing','done','uncertain'}) == (s.sealed!=0)) and
-not(s.wire and s.ack) and (not s.wire or s.phase=='publishing') and s.effects&lt;=s.sent)
-return {'TypeOK':typeok,'NoStale':not s.stale,
-'RevisionGate':s.sealed==0 or (s.sealed in s.passed and s.sealed==s.current),
-'AtMostOne':s.effects&lt;=1,
-'EffectAuthorized':s.effects==0 or (s.effectRev==s.sealed and s.sealed!=0 and s.sealed in s.passed),
-'AckSound':not(s.ack or s.phase=='done') or (s.seen and s.effects==1),
-'SeenSound':s.seen==(s.effects&gt;0),'Structural':structural}</p>
-<p>def encode(s):
-return {k: sorted(v) if isinstance(v,frozenset) else v for k,v in asdict(s).items()}</p>
-<p>def explore(mode,a,b):
-initial=State(); parent={initial:None}; q=deque([initial]); graph={}; violations={}; deadlocks=[]; count=0
-while q:
-s=q.popleft()
-for key,ok in invariants(s,a,b).items():
-if not ok: violations.setdefault(key,s)
-edges=list(successors(s,mode,a,b)); graph[s]=edges; count+=len(edges)
-if not edges: deadlocks.append(s)
-for group,label,t in edges:
-if t not in parent:
-parent[t]=(s,label); q.append(t)
-# Kahn's algorithm: prove all non-stuttering cycles absent, not just sample traces.
-indegree={s:0 for s in graph}
-for s,edges in graph.items():
-for <em>,</em>,t in edges:
-if s!=t: indegree[t]+=1
-ready=deque(s for s,d in indegree.items() if d==0); visited=0
-while ready:
-s=ready.popleft(); visited+=1
-for <em>,</em>,t in graph[s]:
-if s!=t:
-indegree[t]-=1
-if indegree[t]==0: ready.append(t)
-acyclic=visited==len(graph)
-def trace(s,stutter=False):
-path=[]
-while parent[s] is not None:
-prev,label=parent[s]; path.append({'action':label,'state':encode(s)}); s=prev
-path.append({'action':'Init','state':encode(s)}); path.reverse()
-if stutter: path.append({'action':'STUTTER forever','state':path[-1]['state']})
-return path
-def temporal(fair,target):
-# All targets here are absorbing. With a DAG modulo stuttering, any infinite
-# behavior eventually stutters forever. WF holds there iff no fair group
-# has a non-stuttering enabled transition. Do NOT use this method on a cyclic graph.
-if not acyclic: return {'status':'INCONCLUSIVE: non-stuttering cycle'}
-for s,edges in graph.items():
-enabled={g for g,_,t in edges if t!=s}
-if not target(s) and (not fair or not (enabled&amp;GROUPS)):
-return {'status':'FAIL','trace':trace(s,True),'enabled_fair_groups':sorted(enabled&amp;GROUPS)}
-return {'status':'PASS'}
-return {'states':len(graph),'next_edges_including_finish':count,'deadlocks':len(deadlocks),
-'nonstutter_DAG':acyclic,'phase_counts':dict(Counter(s.phase for s in graph)),
-'violations':{k:trace(s) for k,s in violations.items()},
-'fair_progress':temporal(True,lambda s:s.phase in TERMINAL),
-'unfair_progress':temporal(False,lambda s:s.phase in TERMINAL),
-'fair_success':temporal(True,lambda s:s.phase=='done')}</p>
-<p>CASES={'safe':('ok','Safety',None,True),'live':('ok','Safety','fair_progress',True),
-'broken-stale':('stale','NoStale',None,False),'broken-gate':('gate','RevisionGate',None,False),
-'broken-dup':('dup','AtMostOne',None,False),'unfair':('ok','Safety','unfair_progress',False),
-'success':('nofault','Safety','fair_success',True),'overclaim':('ok','Safety','fair_success',False)}</p>
-<p>def main():
-p=argparse.ArgumentParser(); p.add_argument('--attempts',type=int,default=3); p.add_argument('--sends',type=int,default=2); p.add_argument('--output',default='results/mirror.json'); args=p.parse_args()
-if min(args.attempts,args.sends)&lt;1: p.error('positive bounds required')
-results={mode:explore(mode,args.attempts,args.sends) for mode in ('ok','stale','gate','dup','nofault')}
-rows=[]
-for name,(mode,inv,prop,expect) in CASES.items():
-r=results[mode]; v=r['violations']; safe='TypeOK' not in v and (not v if inv=='Safety' else inv not in v)
-actual=safe and r['deadlocks']==0 and (prop is None or r[prop]['status']=='PASS')
-rows.append(dict(case=name,expected='PASS' if expect else 'FAIL',actual='PASS' if actual else 'FAIL',matches=actual==expect))
-output={'bounds':{'workers':WORKERS,'attempts':args.attempts,'sends':args.sends},'cases':rows,'modes':results}
-path=Path(args.output); path.parent.mkdir(parents=True,exist_ok=True); path.write_text(json.dumps(output,indent=2)+'\n')
-for mode,r in results.items(): print(f&quot;{mode:8} {r['states']:6} states {r['next_edges_including_finish']:6} edges deadlocks={r['deadlocks']} DAG={r['nonstutter_DAG']} violations={','.join(r['violations']) or '-'}&quot;)
-for row in rows: print(row)
-if not all(row['matches'] for row in rows): raise SystemExit(1)
-if <strong>name</strong>=='<strong>main</strong>': main()
-</code></pre></details></p>
-<details class="source"><summary>run_tlc.py</summary><pre><code>&quot;&quot;&quot;Run all TLC configurations, retaining full logs. Python 3.10+ and Java 11+.&quot;&quot;&quot;
-import argparse, subprocess, pathlib, re, json, sys
-ROOT=pathlib.Path(__file__).resolve().parent
-CASES={&#x27;safe&#x27;:None,&#x27;live&#x27;:None,&#x27;broken-stale&#x27;:&#x27;NoStale&#x27;,&#x27;broken-gate&#x27;:&#x27;RevisionGate&#x27;,&#x27;broken-dup&#x27;:&#x27;AtMostOne&#x27;,&#x27;unfair&#x27;:&#x27;temporal&#x27;,&#x27;success&#x27;:None,&#x27;overclaim&#x27;:&#x27;temporal&#x27;}
-p=argparse.ArgumentParser(); p.add_argument(&#x27;jar&#x27;,type=pathlib.Path); p.add_argument(&#x27;--timeout&#x27;,type=int,default=180); a=p.parse_args(); jar=a.jar.resolve()
-if not jar.is_file(): p.error(f&#x27;JAR not found: {jar}&#x27;)
-logs=ROOT/&#x27;results&#x27;/&#x27;tlc&#x27;; logs.mkdir(parents=True,exist_ok=True); rows=[]
-for name,expected in CASES.items():
-    cmd=[&#x27;java&#x27;,&#x27;-cp&#x27;,str(jar),&#x27;tlc2.TLC&#x27;,&#x27;-workers&#x27;,&#x27;1&#x27;,&#x27;-config&#x27;,name+&#x27;.cfg&#x27;,&#x27;-metadir&#x27;,str(logs/(name+&#x27;-states&#x27;)),&#x27;AgentOrchestration.tla&#x27;]
-    try:
-        r=subprocess.run(cmd,cwd=ROOT/&#x27;models&#x27;,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=a.timeout,errors=&#x27;replace&#x27;); out=r.stdout; rc=r.returncode
-    except subprocess.TimeoutExpired as e:
-        out=(e.stdout or b&#x27;&#x27;); out=out.decode(errors=&#x27;replace&#x27;) if isinstance(out,bytes) else out; rc=None; out+=&#x27;\nTIMEOUT\n&#x27;
-    except OSError as e: out=str(e); rc=None
-    (logs/(name+&#x27;.log&#x27;)).write_text(out,encoding=&#x27;utf-8&#x27;)
-    if rc==0 and &#x27;No error has been found&#x27; in out: actual=&#x27;PASS&#x27;
-    elif expected==&#x27;temporal&#x27; and rc not in (None,0) and re.search(r&#x27;Temporal propert(?:y|ies).*violat|liveness.*violat&#x27;,out,re.I): actual=&#x27;EXPECTED_COUNTEREXAMPLE&#x27;
-    elif expected and expected!=&#x27;temporal&#x27; and rc not in (None,0) and re.search(r&#x27;Invariant\s+&#x27;+re.escape(expected)+r&#x27;\s+is violated&#x27;,out,re.I): actual=&#x27;EXPECTED_COUNTEREXAMPLE&#x27;
-    else: actual=&#x27;UNEXPECTED_OR_UNCLASSIFIED&#x27;
-    wanted=&#x27;PASS&#x27; if expected is None else &#x27;EXPECTED_COUNTEREXAMPLE&#x27;
-    row=dict(case=name,expected=wanted,actual=actual,exit_code=rc,matches=actual==wanted); rows.append(row); print(row,flush=True)
-(logs/&#x27;summary.json&#x27;).write_text(json.dumps(rows,indent=2)+&#x27;\n&#x27;)
-sys.exit(0 if all(r[&#x27;matches&#x27;] for r in rows) else 1)
+    phase: str = &#x27;queued&#x27;
+    epoch: int = 0
+    tickets: frozenset = frozenset()
+    current: int = 0
+    pending: frozenset = frozenset()
+    passed: frozenset = frozenset()
+    rejected: frozenset = frozenset()
+    stale: bool = False
+    sealed: int = 0
+    sent: int = 0
+    wire: bool = False
+    ack: bool = False
+    seen: bool = False
+    effects: int = 0
+    effectRev: int = 0
+
+TERMINAL = {&#x27;done&#x27;, &#x27;failed&#x27;, &#x27;uncertain&#x27;}
+ACTIVE = {&#x27;queued&#x27;, &#x27;running&#x27;, &#x27;review&#x27;}
+GROUPS = {&#x27;ClaimAny&#x27;,&#x27;RunResolve&#x27;,&#x27;CheckAny&#x27;,&#x27;ReviewResolve&#x27;,&#x27;GiveUp&#x27;,&#x27;SendOrFinish&#x27;,&#x27;DeliverOrDrop&#x27;,&#x27;AckOrLose&#x27;}
+WORKERS = (&#x27;A&#x27;,&#x27;B&#x27;)
+
+def successors(s, mode, a, b):
+    def edge(group, label, **kw):
+        return group, label, replace(s, **kw)
+    nf = mode == &#x27;nofault&#x27;
+    if s.phase == &#x27;queued&#x27;:
+        if s.epoch &lt; a:
+            for w in WORKERS:
+                yield edge(&#x27;ClaimAny&#x27;, f&#x27;Claim({w})&#x27;, phase=&#x27;running&#x27;, epoch=s.epoch+1, tickets=s.tickets|{(w,s.epoch+1)})
+        else:
+            yield edge(&#x27;GiveUp&#x27;,&#x27;GiveUp&#x27;,phase=&#x27;failed&#x27;)
+    if s.phase == &#x27;running&#x27;:
+        if not nf:
+            yield edge(&#x27;RunResolve&#x27;,&#x27;Expire&#x27;,phase=&#x27;queued&#x27;)
+        for t in sorted(s.tickets):
+            auth = t[1] == s.epoch
+            if mode == &#x27;stale&#x27; or auth:
+                yield edge(&#x27;RunResolve&#x27;,f&#x27;Submit({t[0]},{t[1]})&#x27;, phase=&#x27;review&#x27;,current=t[1],tickets=s.tickets-{t},pending=s.pending|{t[1]},stale=s.stale or not auth)
+    if s.phase in ACTIVE:
+        for r in sorted(s.pending):
+            for ok in ((True,) if nf else (True,False)):
+                yield edge(&#x27;CheckAny&#x27;,f&#x27;Check({r},{ok})&#x27;,pending=s.pending-{r},passed=s.passed|({r} if ok else set()),rejected=s.rejected|(set() if ok else {r}))
+    if s.phase == &#x27;review&#x27;:
+        if not nf:
+            yield edge(&#x27;ReviewResolve&#x27;,&#x27;Rework&#x27;,phase=&#x27;queued&#x27;,current=0)
+        if (bool(s.passed) if mode==&#x27;gate&#x27; else s.current in s.passed):
+            yield edge(&#x27;ReviewResolve&#x27;,&#x27;Seal&#x27;,phase=&#x27;publishing&#x27;,sealed=s.current)
+    if s.phase == &#x27;publishing&#x27;:
+        if not s.wire and not s.ack:
+            if s.sent &lt; b:
+                yield edge(&#x27;SendOrFinish&#x27;,&#x27;Send&#x27;,sent=s.sent+1,wire=True)
+            else:
+                yield edge(&#x27;SendOrFinish&#x27;,&#x27;Exhaust&#x27;,phase=&#x27;uncertain&#x27;)
+        if s.wire:
+            yield edge(&#x27;DeliverOrDrop&#x27;,&#x27;Apply&#x27;,wire=False,ack=True,seen=True,effects=s.effects+int(mode==&#x27;dup&#x27; or not s.seen),effectRev=s.sealed)
+            if not nf:
+                yield edge(&#x27;DeliverOrDrop&#x27;,&#x27;Drop&#x27;,wire=False)
+        if s.ack:
+            yield edge(&#x27;AckOrLose&#x27;,&#x27;ObserveAck&#x27;,phase=&#x27;done&#x27;)
+            if not nf:
+                yield edge(&#x27;AckOrLose&#x27;,&#x27;LoseAck&#x27;,ack=False)
+    if s.phase in TERMINAL:
+        yield &#x27;Finish&#x27;,&#x27;Finish&#x27;,s
+
+def invariants(s,a,b):
+    epochs = set(range(1,a+1))
+    typeok = (s.phase in ACTIVE|TERMINAL|{&#x27;publishing&#x27;} and 0&lt;=s.epoch&lt;=a and
+        s.tickets&lt;= {(w,r) for w in WORKERS for r in epochs} and
+        0&lt;=s.current&lt;=a and 0&lt;=s.sealed&lt;=a and
+        all(x&lt;=epochs for x in (s.pending,s.passed,s.rejected)) and
+        all(type(x) is bool for x in (s.stale,s.wire,s.ack,s.seen)) and
+        0&lt;=s.sent&lt;=b and 0&lt;=s.effects&lt;=b and 0&lt;=s.effectRev&lt;=a)
+    structural = (all(r&lt;=s.epoch for w,r in s.tickets) and
+        all(r&lt;=s.epoch for r in s.pending|s.passed|s.rejected) and
+        not (s.pending&amp;s.passed or s.pending&amp;s.rejected or s.passed&amp;s.rejected) and
+        (s.current in epochs if s.phase in {&#x27;review&#x27;,&#x27;publishing&#x27;,&#x27;done&#x27;,&#x27;uncertain&#x27;} else s.current==0) and
+        ((s.phase in {&#x27;publishing&#x27;,&#x27;done&#x27;,&#x27;uncertain&#x27;}) == (s.sealed!=0)) and
+        not(s.wire and s.ack) and (not s.wire or s.phase==&#x27;publishing&#x27;) and s.effects&lt;=s.sent)
+    return {&#x27;TypeOK&#x27;:typeok,&#x27;NoStale&#x27;:not s.stale,
+        &#x27;RevisionGate&#x27;:s.sealed==0 or (s.sealed in s.passed and s.sealed==s.current),
+        &#x27;AtMostOne&#x27;:s.effects&lt;=1,
+        &#x27;EffectAuthorized&#x27;:s.effects==0 or (s.effectRev==s.sealed and s.sealed!=0 and s.sealed in s.passed),
+        &#x27;AckSound&#x27;:not(s.ack or s.phase==&#x27;done&#x27;) or (s.seen and s.effects==1),
+        &#x27;SeenSound&#x27;:s.seen==(s.effects&gt;0),&#x27;Structural&#x27;:structural}
+
+def encode(s):
+    return {k: sorted(v) if isinstance(v,frozenset) else v for k,v in asdict(s).items()}
+
+def explore(mode,a,b):
+    initial=State(); parent={initial:None}; q=deque([initial]); graph={}; violations={}; deadlocks=[]; count=0
+    while q:
+        s=q.popleft()
+        for key,ok in invariants(s,a,b).items():
+            if not ok: violations.setdefault(key,s)
+        edges=list(successors(s,mode,a,b)); graph[s]=edges; count+=len(edges)
+        if not edges: deadlocks.append(s)
+        for group,label,t in edges:
+            if t not in parent:
+                parent[t]=(s,label); q.append(t)
+    # Kahn&#x27;s algorithm: prove all non-stuttering cycles absent, not just sample traces.
+    indegree={s:0 for s in graph}
+    for s,edges in graph.items():
+        for _,_,t in edges:
+            if s!=t: indegree[t]+=1
+    ready=deque(s for s,d in indegree.items() if d==0); visited=0
+    while ready:
+        s=ready.popleft(); visited+=1
+        for _,_,t in graph[s]:
+            if s!=t:
+                indegree[t]-=1
+                if indegree[t]==0: ready.append(t)
+    acyclic=visited==len(graph)
+    def trace(s,stutter=False):
+        path=[]
+        while parent[s] is not None:
+            prev,label=parent[s]; path.append({&#x27;action&#x27;:label,&#x27;state&#x27;:encode(s)}); s=prev
+        path.append({&#x27;action&#x27;:&#x27;Init&#x27;,&#x27;state&#x27;:encode(s)}); path.reverse()
+        if stutter: path.append({&#x27;action&#x27;:&#x27;STUTTER forever&#x27;,&#x27;state&#x27;:path[-1][&#x27;state&#x27;]})
+        return path
+    def temporal(fair,target):
+        # All targets here are absorbing. With a DAG modulo stuttering, any infinite
+        # behavior eventually stutters forever. WF holds there iff no fair group
+        # has a non-stuttering enabled transition. Do NOT use this method on a cyclic graph.
+        if not acyclic: return {&#x27;status&#x27;:&#x27;INCONCLUSIVE: non-stuttering cycle&#x27;}
+        for s,edges in graph.items():
+            enabled={g for g,_,t in edges if t!=s}
+            if not target(s) and (not fair or not (enabled&amp;GROUPS)):
+                return {&#x27;status&#x27;:&#x27;FAIL&#x27;,&#x27;trace&#x27;:trace(s,True),&#x27;enabled_fair_groups&#x27;:sorted(enabled&amp;GROUPS)}
+        return {&#x27;status&#x27;:&#x27;PASS&#x27;}
+    return {&#x27;states&#x27;:len(graph),&#x27;next_edges_including_finish&#x27;:count,&#x27;deadlocks&#x27;:len(deadlocks),
+        &#x27;nonstutter_DAG&#x27;:acyclic,&#x27;phase_counts&#x27;:dict(Counter(s.phase for s in graph)),
+        &#x27;violations&#x27;:{k:trace(s) for k,s in violations.items()},
+        &#x27;fair_progress&#x27;:temporal(True,lambda s:s.phase in TERMINAL),
+        &#x27;unfair_progress&#x27;:temporal(False,lambda s:s.phase in TERMINAL),
+        &#x27;fair_success&#x27;:temporal(True,lambda s:s.phase==&#x27;done&#x27;)}
+
+CASES={&#x27;safe&#x27;:(&#x27;ok&#x27;,&#x27;Safety&#x27;,None,True),&#x27;live&#x27;:(&#x27;ok&#x27;,&#x27;Safety&#x27;,&#x27;fair_progress&#x27;,True),
+       &#x27;broken-stale&#x27;:(&#x27;stale&#x27;,&#x27;NoStale&#x27;,None,False),&#x27;broken-gate&#x27;:(&#x27;gate&#x27;,&#x27;RevisionGate&#x27;,None,False),
+       &#x27;broken-dup&#x27;:(&#x27;dup&#x27;,&#x27;AtMostOne&#x27;,None,False),&#x27;unfair&#x27;:(&#x27;ok&#x27;,&#x27;Safety&#x27;,&#x27;unfair_progress&#x27;,False),
+       &#x27;success&#x27;:(&#x27;nofault&#x27;,&#x27;Safety&#x27;,&#x27;fair_success&#x27;,True),&#x27;overclaim&#x27;:(&#x27;ok&#x27;,&#x27;Safety&#x27;,&#x27;fair_success&#x27;,False)}
+
+def main():
+    p=argparse.ArgumentParser(); p.add_argument(&#x27;--attempts&#x27;,type=int,default=3); p.add_argument(&#x27;--sends&#x27;,type=int,default=2); p.add_argument(&#x27;--output&#x27;,default=&#x27;results/mirror.json&#x27;); args=p.parse_args()
+    if min(args.attempts,args.sends)&lt;1: p.error(&#x27;positive bounds required&#x27;)
+    results={mode:explore(mode,args.attempts,args.sends) for mode in (&#x27;ok&#x27;,&#x27;stale&#x27;,&#x27;gate&#x27;,&#x27;dup&#x27;,&#x27;nofault&#x27;)}
+    rows=[]
+    for name,(mode,inv,prop,expect) in CASES.items():
+        r=results[mode]; v=r[&#x27;violations&#x27;]; safe=&#x27;TypeOK&#x27; not in v and (not v if inv==&#x27;Safety&#x27; else inv not in v)
+        actual=safe and r[&#x27;deadlocks&#x27;]==0 and (prop is None or r[prop][&#x27;status&#x27;]==&#x27;PASS&#x27;)
+        rows.append(dict(case=name,expected=&#x27;PASS&#x27; if expect else &#x27;FAIL&#x27;,actual=&#x27;PASS&#x27; if actual else &#x27;FAIL&#x27;,matches=actual==expect))
+    output={&#x27;bounds&#x27;:{&#x27;workers&#x27;:WORKERS,&#x27;attempts&#x27;:args.attempts,&#x27;sends&#x27;:args.sends},&#x27;cases&#x27;:rows,&#x27;modes&#x27;:results}
+    path=Path(args.output); path.parent.mkdir(parents=True,exist_ok=True); path.write_text(json.dumps(output,indent=2)+&#x27;\n&#x27;)
+    for mode,r in results.items(): print(f&quot;{mode:8} {r[&#x27;states&#x27;]:6} states {r[&#x27;next_edges_including_finish&#x27;]:6} edges deadlocks={r[&#x27;deadlocks&#x27;]} DAG={r[&#x27;nonstutter_DAG&#x27;]} violations={&#x27;,&#x27;.join(r[&#x27;violations&#x27;]) or &#x27;-&#x27;}&quot;)
+    for row in rows: print(row)
+    if not all(row[&#x27;matches&#x27;] for row in rows): raise SystemExit(1)
+if __name__==&#x27;__main__&#x27;: main()
 </code></pre></details>
-<details class="source"><summary>results/mirror.log</summary><pre><code>ok          870 states   1493 edges deadlocks=0 DAG=True violations=-
+<details class="source" data-source="run_tlc.py"><summary>run_tlc.py</summary><p><a href="run_tlc.py" download>Download source</a></p><pre><code>&quot;&quot;&quot;Run SANY and TLC with strict expected outcomes. Python 3.10+, Java 11+.&quot;&quot;&quot;
+from __future__ import annotations
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+
+ROOT = Path(__file__).resolve().parent
+CASES = {
+    &quot;safe&quot;: None, &quot;live&quot;: None, &quot;broken-stale&quot;: &quot;NoStale&quot;,
+    &quot;broken-gate&quot;: &quot;RevisionGate&quot;, &quot;broken-dup&quot;: &quot;AtMostOne&quot;,
+    &quot;unfair&quot;: &quot;temporal:Progress&quot;, &quot;success&quot;: None,
+    &quot;overclaim&quot;: &quot;temporal:Success&quot;,
+}
+
+def digest(path: Path) -&gt; str:
+    return hashlib.sha256(path.read_bytes()).hexdigest().upper()
+
+def validate_config(name, text):
+    &quot;&quot;&quot;A missing property must never turn an intended check into a green run.&quot;&quot;&quot;
+    mode = {&quot;broken-stale&quot;: &quot;stale&quot;, &quot;broken-gate&quot;: &quot;gate&quot;,
+            &quot;broken-dup&quot;: &quot;dup&quot;, &quot;success&quot;: &quot;nofault&quot;}.get(name, &quot;ok&quot;)
+    spec = &quot;FairSpec&quot; if name in {&quot;live&quot;, &quot;success&quot;, &quot;overclaim&quot;} else &quot;Spec&quot;
+    prop = {&quot;live&quot;: &quot;Progress&quot;, &quot;unfair&quot;: &quot;Progress&quot;,
+            &quot;success&quot;: &quot;Success&quot;, &quot;overclaim&quot;: &quot;Success&quot;}.get(name)
+    invariant = CASES[name] if name.startswith(&quot;broken-&quot;) else &quot;Safety&quot;
+    def values(keyword):
+        return [line.strip().split(None, 1)[1].strip() for line in text.splitlines()
+                if line.strip().startswith(keyword + &quot; &quot;)]
+    if values(&quot;SPECIFICATION&quot;) != [spec]:
+        raise ValueError(f&quot;{name}: expected SPECIFICATION {spec}&quot;)
+    if set(values(&quot;INVARIANT&quot;)) != {&quot;TypeOK&quot;, invariant}:
+        raise ValueError(f&quot;{name}: missing or unexpected invariant&quot;)
+    if values(&quot;PROPERTY&quot;) != ([prop] if prop else []):
+        raise ValueError(f&quot;{name}: missing or unexpected temporal property&quot;)
+    if not re.search(r&#x27;Mode\s*=\s*&quot;&#x27; + mode + r&#x27;&quot;&#x27;, text):
+        raise ValueError(f&quot;{name}: incorrect fault mode&quot;)
+    if re.search(r&quot;CHECK_DEADLOCK\s+FALSE|(?:^|\n)\s*(?:CONSTRAINT|ACTION_CONSTRAINT)\b&quot;, text):
+        raise ValueError(f&quot;{name}: deadlock suppression or state pruning is forbidden&quot;)
+
+
+def execute(command, cwd, timeout):
+    try:
+        p = subprocess.run(
+            command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, encoding=&quot;utf-8&quot;, errors=&quot;replace&quot;, timeout=timeout,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == &quot;nt&quot; else 0,
+        )
+        return p.returncode, p.stdout
+    except subprocess.TimeoutExpired as exc:
+        output = exc.stdout or b&quot;&quot;
+        if isinstance(output, bytes):
+            output = output.decode(&quot;utf-8&quot;, errors=&quot;replace&quot;)
+        return None, output + &quot;\nRUNNER TIMEOUT\n&quot;
+    except OSError as exc:
+        return None, &quot;RUNNER LAUNCH ERROR: &quot; + str(exc)
+
+def parse_module(jar: Path, java: str, module: Path, output: Path, timeout=180):
+    output.mkdir(parents=True, exist_ok=True)
+    rc, text = execute(
+        [java, &quot;-cp&quot;, str(jar), &quot;tla2sany.SANY&quot;, module.name],
+        module.parent, timeout,
+    )
+    (output / &quot;sany.log&quot;).write_text(text, encoding=&quot;utf-8&quot;, newline=&quot;\n&quot;)
+    bad = re.search(
+        r&quot;\*\*\*\s*(?:Errors|Fatal errors)|Parsing or semantic analysis failed|&quot;
+        r&quot;(?:Lexical|Parse|Semantic) error&quot;, text, re.I,
+    )
+    passed = rc == 0 and f&quot;Semantic processing of module {module.stem}&quot; in text and not bad
+    return {
+        &quot;passed&quot;: bool(passed), &quot;exitCode&quot;: rc,
+        &quot;modelSha256&quot;: digest(module),
+        &quot;outcome&quot;: &quot;Parsed and semantically analyzed&quot; if passed else &quot;SANY failed&quot;,
+    }
+
+def run_case(jar: Path, java: str, module: Path, config: Path,
+             output: Path, expected=None, timeout=180):
+    output.mkdir(parents=True, exist_ok=True)
+    metadata = output / &quot;states&quot;
+    rc, text = execute(
+        [java, &quot;-XX:+UseParallelGC&quot;, &quot;-cp&quot;, str(jar), &quot;tlc2.TLC&quot;,
+         &quot;-workers&quot;, &quot;1&quot;, &quot;-config&quot;, str(config.resolve()),
+         &quot;-metadir&quot;, str(metadata.resolve()), module.name],
+        module.parent, timeout,
+    )
+    (output / &quot;tlc.log&quot;).write_text(text, encoding=&quot;utf-8&quot;, newline=&quot;\n&quot;)
+    if expected is None:
+        passed = rc == 0 and &quot;Model checking completed. No error has been found.&quot; in text
+        outcome = &quot;Completed without errors&quot; if passed else &quot;Unexpected failure&quot;
+    elif expected.startswith(&quot;temporal:&quot;):
+        passed = rc == 13 and bool(re.search(r&quot;Temporal propert(?:y|ies).*violat&quot;, text, re.I))
+        outcome = &quot;Expected temporal violation: &quot; + expected.split(&quot;:&quot;, 1)[1]
+    else:
+        passed = rc == 12 and bool(re.search(
+            r&quot;Invariant\s+&quot; + re.escape(expected) + r&quot;\s+is violated&quot;, text))
+        passed = passed and &quot;Invariant TypeOK is violated&quot; not in text
+        outcome = &quot;Expected invariant violation: &quot; + expected
+    stats = re.search(r&quot;([\d,]+) states generated, ([\d,]+) distinct states found&quot;, text)
+    return {
+        &quot;passed&quot;: bool(passed), &quot;expected&quot;: expected or &quot;pass&quot;, &quot;exitCode&quot;: rc,
+        &quot;outcome&quot;: outcome if passed else &quot;Unexpected or unclassified outcome&quot;,
+        &quot;generated&quot;: stats[1] if stats else None,
+        &quot;distinct&quot;: stats[2] if stats else None,
+        &quot;modelSha256&quot;: digest(module), &quot;effectiveConfigSha256&quot;: digest(config),
+    }
+
+def run_suite(jar: Path, java: str, output: Path, attempts=3, sends=2,
+              timeout=180, include_parser=True):
+    module = ROOT / &quot;models&quot; / &quot;AgentOrchestration.tla&quot;
+    configs = {p.stem for p in module.parent.glob(&quot;*.cfg&quot;)}
+    if configs != set(CASES):
+        raise ValueError(f&quot;Configuration coverage mismatch: {configs ^ set(CASES)}&quot;)
+    parser = parse_module(jar, java, module, output, timeout) if include_parser else None
+    rows = []
+    for name, expected in CASES.items():
+        source = module.parent / (name + &quot;.cfg&quot;)
+        original = source.read_text(encoding=&quot;utf-8&quot;)
+        validate_config(name, original)
+        effective = re.sub(r&quot;(MaxAttempts\s*=\s*)\d+&quot;, rf&quot;\g&lt;1&gt;{attempts}&quot;, original)
+        effective = re.sub(r&quot;(MaxSends\s*=\s*)\d+&quot;, rf&quot;\g&lt;1&gt;{sends}&quot;, effective)
+        cfg = output / &quot;configs&quot; / source.name
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text(effective, encoding=&quot;utf-8&quot;, newline=&quot;\n&quot;)
+        if parser is not None and not parser[&quot;passed&quot;]:
+            row = {&quot;passed&quot;: False, &quot;outcome&quot;: &quot;Not run: SANY failed&quot;}
+        else:
+            row = run_case(jar, java, module, cfg, output / name, expected, timeout)
+        row.update(case=name, configSha256=digest(source))
+        rows.append(row)
+        print(f&quot;Lesson 11 {attempts}/{sends} {name}: {row[&#x27;outcome&#x27;]}&quot;, flush=True)
+    return {
+        &quot;bounds&quot;: {&quot;attempts&quot;: attempts, &quot;sends&quot;: sends, &quot;workers&quot;: [&quot;A&quot;, &quot;B&quot;]},
+        &quot;parser&quot;: parser, &quot;cases&quot;: rows,
+    }
+
+def make_report(jar: Path, suites):
+    return {
+        &quot;checkedAtUtc&quot;: datetime.now(timezone.utc).isoformat(),
+        &quot;checker&quot;: &quot;TLC 2.19 (official TLA+ tools release 1.7.4)&quot;,
+        &quot;jarSha256&quot;: digest(jar), &quot;workers&quot;: 1,
+        &quot;modelSha256&quot;: digest(ROOT / &quot;models&quot; / &quot;AgentOrchestration.tla&quot;),
+        &quot;suites&quot;: suites,
+    }
+
+def report_passed(report):
+    return bool(report[&quot;suites&quot;]) and all(
+        (s[&quot;parser&quot;] is None or s[&quot;parser&quot;][&quot;passed&quot;])
+        and all(r[&quot;passed&quot;] for r in s[&quot;cases&quot;])
+        for s in report[&quot;suites&quot;]
+    )
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(&quot;jar&quot;, type=Path)
+    p.add_argument(&quot;--java&quot;, default=&quot;java&quot;)
+    p.add_argument(&quot;--timeout&quot;, type=int, default=180)
+    p.add_argument(&quot;--attempts&quot;, type=int, default=3)
+    p.add_argument(&quot;--sends&quot;, type=int, default=2)
+    p.add_argument(&quot;--expanded&quot;, action=&quot;store_true&quot;, help=&quot;Also check 4 attempts / 3 sends.&quot;)
+    p.add_argument(&quot;--output-dir&quot;, type=Path, default=ROOT / &quot;results&quot; / &quot;tlc&quot;)
+    p.add_argument(&quot;--report&quot;, type=Path)
+    a = p.parse_args()
+    if not a.jar.is_file() or min(a.attempts, a.sends) &lt; 1:
+        p.error(&quot;An existing tools JAR and positive bounds are required.&quot;)
+    jar, output = a.jar.resolve(), a.output_dir.resolve()
+    suites = [run_suite(jar, a.java, output / &quot;default&quot;, a.attempts, a.sends, a.timeout)]
+    if a.expanded:
+        suites.append(run_suite(jar, a.java, output / &quot;expanded&quot;, 4, 3, a.timeout, False))
+    report = make_report(jar, suites)
+    destination = a.report or (output / &quot;summary.json&quot;)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(report, indent=2) + &quot;\n&quot;, encoding=&quot;utf-8&quot;, newline=&quot;\n&quot;)
+    return 0 if report_passed(report) else 1
+
+if __name__ == &quot;__main__&quot;:
+    sys.exit(main())
+</code></pre></details>
+<details class="source" data-source="results/mirror.log"><summary>results/mirror.log</summary><p><a href="results/mirror.log" download>Download source</a></p><pre><code>ok          870 states   1493 edges deadlocks=0 DAG=True violations=-
 stale      1484 states   2517 edges deadlocks=0 DAG=True violations=NoStale
 gate       1150 states   1893 edges deadlocks=0 DAG=True violations=RevisionGate,EffectAuthorized
 dup         994 states   1648 edges deadlocks=0 DAG=True violations=AtMostOne,AckSound
@@ -1375,7 +1549,7 @@ nofault       9 states     10 edges deadlocks=0 DAG=True violations=-
 {&#x27;case&#x27;: &#x27;success&#x27;, &#x27;expected&#x27;: &#x27;PASS&#x27;, &#x27;actual&#x27;: &#x27;PASS&#x27;, &#x27;matches&#x27;: True}
 {&#x27;case&#x27;: &#x27;overclaim&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
 </code></pre></details>
-<details class="source"><summary>results/mirror-expanded.log</summary><pre><code>ok         5306 states   9522 edges deadlocks=0 DAG=True violations=-
+<details class="source" data-source="results/mirror-expanded.log"><summary>results/mirror-expanded.log</summary><p><a href="results/mirror-expanded.log" download>Download source</a></p><pre><code>ok         5306 states   9522 edges deadlocks=0 DAG=True violations=-
 stale     11806 states  20766 edges deadlocks=0 DAG=True violations=NoStale
 gate       8146 states  13640 edges deadlocks=0 DAG=True violations=RevisionGate,EffectAuthorized
 dup        7178 states  12018 edges deadlocks=0 DAG=True violations=AtMostOne,AckSound
@@ -1389,13 +1563,251 @@ nofault       9 states     10 edges deadlocks=0 DAG=True violations=-
 {&#x27;case&#x27;: &#x27;success&#x27;, &#x27;expected&#x27;: &#x27;PASS&#x27;, &#x27;actual&#x27;: &#x27;PASS&#x27;, &#x27;matches&#x27;: True}
 {&#x27;case&#x27;: &#x27;overclaim&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
 </code></pre></details>
-<details class="source"><summary>results/tlc-status.txt</summary><pre><code>TLC status: NOT RUN (all eight configurations).
-Java: OpenJDK 21.0.12.1, available.
-No tla2tools.jar was found in the filesystem search.
-Direct GitHub download failed: curl (6) Could not resolve host: github.com.
-The alternate URL retrieval/download mechanism also failed for the binary release asset.
-No SANY parsing, TLC state exploration, or TLC counterexample validation occurred.
-Actual verification results in mirror*.json/log are from the independent Python state graph.
+<details class="source" data-source="results/tlc-status.txt"><summary>results/tlc-status.txt</summary><p><a href="results/tlc-status.txt" download>Download source</a></p><pre><code>TLC status: VERIFIED against the recorded model and configuration SHA-256 hashes.
+SANY: parsed and semantically analyzed AgentOrchestration.tla successfully.
+Checker: TLC 2.19 (official TLA+ tools release 1.7.4).
+JAR SHA-256: 936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88.
+Recorded at UTC: 2026-12-06T16:00:04.252865+00:00.
+One TLC worker. Exhaustive mode; deadlock checking enabled; no state constraints.
+Eight configurations checked at 3 attempts / 2 sends and 4 attempts / 3 sends.
+All 16 expected outcomes matched: 6 positive checks, 6 named invariant violations,
+and 4 temporal violations. Parser errors, timeouts and TypeOK failures do not count.
+See tlc.json for exact hashes, bounds, exit codes and observed state counts.
+The independent mirror results remain separate evidence; no proof assistant was run.
+Raw console logs are retained as GitHub Actions artifacts, not embedded local paths.
+</code></pre></details>
+<details class="source" data-source="results/tlc.json"><summary>results/tlc.json</summary><p><a href="results/tlc.json" download>Download source</a></p><pre><code>{
+  &quot;checkedAtUtc&quot;: &quot;2026-12-06T16:00:04.252865+00:00&quot;,
+  &quot;checker&quot;: &quot;TLC 2.19 (official TLA+ tools release 1.7.4)&quot;,
+  &quot;jarSha256&quot;: &quot;936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88&quot;,
+  &quot;workers&quot;: 1,
+  &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+  &quot;suites&quot;: [
+    {
+      &quot;bounds&quot;: {
+        &quot;attempts&quot;: 3,
+        &quot;sends&quot;: 2,
+        &quot;workers&quot;: [
+          &quot;A&quot;,
+          &quot;B&quot;
+        ]
+      },
+      &quot;parser&quot;: {
+        &quot;passed&quot;: true,
+        &quot;exitCode&quot;: 0,
+        &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+        &quot;outcome&quot;: &quot;Parsed and semantically analyzed&quot;
+      },
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;1666&quot;,
+          &quot;distinct&quot;: &quot;870&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;8AD66652A7712A3B718D61D726410C849D49605402CF3002EE833EA32F7F3543&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;8AD66652A7712A3B718D61D726410C849D49605402CF3002EE833EA32F7F3543&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;1,666&quot;,
+          &quot;distinct&quot;: &quot;870&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;3DA96CF06036DC3C4B3E0DF41B980917FC360C0D5A9155878182187C9B52367E&quot;,
+          &quot;case&quot;: &quot;live&quot;,
+          &quot;configSha256&quot;: &quot;3DA96CF06036DC3C4B3E0DF41B980917FC360C0D5A9155878182187C9B52367E&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;NoStale&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: NoStale&quot;,
+          &quot;generated&quot;: &quot;19&quot;,
+          &quot;distinct&quot;: &quot;15&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;BDF9E89CFD21C91C2A92688569A9470FBEE8EA483ACEB983903B298431848C1A&quot;,
+          &quot;case&quot;: &quot;broken-stale&quot;,
+          &quot;configSha256&quot;: &quot;BDF9E89CFD21C91C2A92688569A9470FBEE8EA483ACEB983903B298431848C1A&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;RevisionGate&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: RevisionGate&quot;,
+          &quot;generated&quot;: &quot;163&quot;,
+          &quot;distinct&quot;: &quot;114&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;1D61F4C11ED14E51A9FF6A83841DB389F55F63BD944E300C54C1E8F019D90816&quot;,
+          &quot;case&quot;: &quot;broken-gate&quot;,
+          &quot;configSha256&quot;: &quot;1D61F4C11ED14E51A9FF6A83841DB389F55F63BD944E300C54C1E8F019D90816&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;AtMostOne&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: AtMostOne&quot;,
+          &quot;generated&quot;: &quot;506&quot;,
+          &quot;distinct&quot;: &quot;292&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;ECA2A8002E1EE10D8318B00BC81F0A1710B2AC256C64778204C3EDC7D164C530&quot;,
+          &quot;case&quot;: &quot;broken-dup&quot;,
+          &quot;configSha256&quot;: &quot;ECA2A8002E1EE10D8318B00BC81F0A1710B2AC256C64778204C3EDC7D164C530&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;1,666&quot;,
+          &quot;distinct&quot;: &quot;870&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;8D73A7B05C1669E995CE19A821399109EF77AC47087A96E7557CC75317C9D385&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;8D73A7B05C1669E995CE19A821399109EF77AC47087A96E7557CC75317C9D385&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;11&quot;,
+          &quot;distinct&quot;: &quot;9&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;B99FFB4EEF9BC6DAC1F30C492A3F28A05FF1435799E5BD9A67AC1AE6A09333C8&quot;,
+          &quot;case&quot;: &quot;success&quot;,
+          &quot;configSha256&quot;: &quot;B99FFB4EEF9BC6DAC1F30C492A3F28A05FF1435799E5BD9A67AC1AE6A09333C8&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Success&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Success&quot;,
+          &quot;generated&quot;: &quot;1,666&quot;,
+          &quot;distinct&quot;: &quot;870&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;A03610C3750255E605E7A453082E83C72C59E0EE9C1620931CCCFF4047341211&quot;,
+          &quot;case&quot;: &quot;overclaim&quot;,
+          &quot;configSha256&quot;: &quot;A03610C3750255E605E7A453082E83C72C59E0EE9C1620931CCCFF4047341211&quot;
+        }
+      ]
+    },
+    {
+      &quot;bounds&quot;: {
+        &quot;attempts&quot;: 4,
+        &quot;sends&quot;: 3,
+        &quot;workers&quot;: [
+          &quot;A&quot;,
+          &quot;B&quot;
+        ]
+      },
+      &quot;parser&quot;: null,
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;10695&quot;,
+          &quot;distinct&quot;: &quot;5306&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;5253342FB3B79B916A71E091DE50D5075E008CD702BF5F0D36AB4B0770C9BCF3&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;8AD66652A7712A3B718D61D726410C849D49605402CF3002EE833EA32F7F3543&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;10,695&quot;,
+          &quot;distinct&quot;: &quot;5,306&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;58C8892EEF8096E1988CED0D1EB8DAC03A78A78BCF951B6FA75AF9B56175E69C&quot;,
+          &quot;case&quot;: &quot;live&quot;,
+          &quot;configSha256&quot;: &quot;3DA96CF06036DC3C4B3E0DF41B980917FC360C0D5A9155878182187C9B52367E&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;NoStale&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: NoStale&quot;,
+          &quot;generated&quot;: &quot;19&quot;,
+          &quot;distinct&quot;: &quot;15&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;5437EF6893D59446990BA65096240A9476E87F3B700E0996BF4295FF27F75F1B&quot;,
+          &quot;case&quot;: &quot;broken-stale&quot;,
+          &quot;configSha256&quot;: &quot;BDF9E89CFD21C91C2A92688569A9470FBEE8EA483ACEB983903B298431848C1A&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;RevisionGate&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: RevisionGate&quot;,
+          &quot;generated&quot;: &quot;167&quot;,
+          &quot;distinct&quot;: &quot;118&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;BCA733B46E249C149AB9A22FFC8E31C6869D71DD1B3238D561B1BB34CB78BD0D&quot;,
+          &quot;case&quot;: &quot;broken-gate&quot;,
+          &quot;configSha256&quot;: &quot;1D61F4C11ED14E51A9FF6A83841DB389F55F63BD944E300C54C1E8F019D90816&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;AtMostOne&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: AtMostOne&quot;,
+          &quot;generated&quot;: &quot;627&quot;,
+          &quot;distinct&quot;: &quot;385&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;7C3BFD853EEF8A45A83813FC0CBEF1A232746B57A9D17AD3675F4BEAE76E64F4&quot;,
+          &quot;case&quot;: &quot;broken-dup&quot;,
+          &quot;configSha256&quot;: &quot;ECA2A8002E1EE10D8318B00BC81F0A1710B2AC256C64778204C3EDC7D164C530&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;10,695&quot;,
+          &quot;distinct&quot;: &quot;5,306&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;39439787AC73DB3CB511262B6567DE0FA38846E4246C6FBC041AA9711BC13D66&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;8D73A7B05C1669E995CE19A821399109EF77AC47087A96E7557CC75317C9D385&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;11&quot;,
+          &quot;distinct&quot;: &quot;9&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;4C0A58E6866FE45454E434FBEF12B6CE16D3ACF55239CC3B717892E735BCE957&quot;,
+          &quot;case&quot;: &quot;success&quot;,
+          &quot;configSha256&quot;: &quot;B99FFB4EEF9BC6DAC1F30C492A3F28A05FF1435799E5BD9A67AC1AE6A09333C8&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Success&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Success&quot;,
+          &quot;generated&quot;: &quot;10,695&quot;,
+          &quot;distinct&quot;: &quot;5,306&quot;,
+          &quot;modelSha256&quot;: &quot;FAF7AF657BCAA2E049278BB7B86117A64051D16CD31C6F420574E023332330A2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;92B94570D71ACDDC0B39DCD6AF616E6D066FB1DF9F2029D40B06975E46BE6F5C&quot;,
+          &quot;case&quot;: &quot;overclaim&quot;,
+          &quot;configSha256&quot;: &quot;A03610C3750255E605E7A453082E83C72C59E0EE9C1620931CCCFF4047341211&quot;
+        }
+      ]
+    }
+  ]
+}
 </code></pre></details>
 
-<footer>Standalone lesson · Source and results included in the companion ZIP · No repository modifications</footer></main></body></html>
+<footer>Lesson 11 of the TLA+ Learning Lab. Source listings are embedded for offline reading. Finite TLC results and mathematical proof arguments are labeled separately.</footer></main></body></html>

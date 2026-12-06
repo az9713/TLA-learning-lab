@@ -1,27 +1,33 @@
 # Lesson 11 — Verified coding-agent orchestration
 
-Read `lesson.html` (self-contained HTML). Original curriculum source: https://github.com/az9713/tla-plus-learning-lab/blob/main/curriculum.json (blob d3ea11cc1c8915d9a67099d72aa720a3172cd867). This is an independent extension; no repository changes were made.
+Read [lesson.html](lesson.html), the self-contained reader-facing lesson. It extends foundational projects 09 (RetryQueue) and 10 (LostAck) and is linked from the main course map.
 
-## Run locally (Windows PowerShell, Git Bash, Linux or macOS)
+## Verification
 
-Install Java 11+ and Python 3.10+. Get `tla2tools.jar` from the official TLA+ releases https://github.com/tlaplus/tlaplus/releases/ and place it in this directory. From the extracted directory:
+SANY parsed and semantically analyzed the module. All eight TLC configurations produced the expected outcomes at both documented bounds (3 attempts / 2 sends and 4 attempts / 3 sends): three positive checks, three named invariant counterexamples and two temporal counterexamples per bound. The exact source hashes, tool version and exit codes are in [results/tlc.json](results/tlc.json); the course report is [verification.html](../verification.html#lesson-11-verification).
 
-```
-python check_model.py
-python check_model.py --attempts 4 --sends 3 --output results/mirror-expanded.json
-python run_tlc.py tla2tools.jar
-```
+The independent Python mirror also matched all sixteen expectations. It is not a TLA+ interpreter or an equivalence proof. Hand-worked mathematical arguments are labeled separately; no proof assistant was run.
 
-Direct TLC invocation from `models/`:
+## Reproduce
 
-```
-java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config safe.cfg AgentOrchestration.tla
-java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config live.cfg AgentOrchestration.tla
-java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrchestration.tla
-```
+With an existing Java 11+ runtime, Python 3.10+ and the official checksum-pinned tools JAR, run from this directory:
 
-To parse separately: `java -cp ../tla2tools.jar tla2sany.SANY AgentOrchestration.tla`.
+    python check_model.py
+    python check_model.py --attempts 4 --sends 3 --output results/mirror-expanded.json
+    python run_tlc.py PATH_TO/tla2tools.jar --expanded
 
-The five intentionally negative configurations should return counterexamples; the runner distinguishes expected property violations from other errors. Full logs go to `results/tlc/`. TLC was unavailable in the creation environment. The supplied configs are intended to run as-is but have not been parsed by SANY/TLC. The independent Python checker was executed twice and is not a TLA+ interpreter.
+Obtain the JAR from the [official TLA+ releases](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4). The runner downloads and installs nothing. It keeps raw logs and its summary under ignored results/tlc/. A nonzero exit for the designated violation is expected; arbitrary tool errors fail the test.
 
-`models/AgentOrchestration.tla` is shared by eight config variants. `results/mirror.json` and `results/mirror-expanded.json` contain full shortest witnesses and statistics. See the HTML for mathematical proofs, harness design, and exercises. All effects here are abstract; no network requests or repository writes are performed by either checker.
+The root GitHub Actions workflow checks all eleven models and 46 expectations, reruns the Python mirror at both bounds, and retains logs and summaries for seven days. To reproduce all TLC checks from the repository root:
+
+    python scripts/verify_models.py --jar PATH_TO/tla2tools.jar --output PATH_TO/check-results
+
+## Rebuild the HTML
+
+The model and source files are authoritative. Install the pinned development dependency in a virtual environment if needed, then run from the repository root:
+
+    python -m pip install -r requirements-dev.txt
+    python lesson-11-agent-orchestration/build_html.py
+    python -m unittest discover -s tests -v
+
+The builder inserts escaped source listings after Markdown rendering, preserving indentation. Regression tests extract them from the HTML, compare them with the files and compile the embedded Python. The independent checker source has not been altered.

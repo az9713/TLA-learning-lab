@@ -1,0 +1,2 @@
+# HTML generation only; model checkers use the Python standard library.
+mistune==3.1.3

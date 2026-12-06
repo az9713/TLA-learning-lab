@@ -1,0 +1,24 @@
+{
+  "lessons": [
+    {
+      "id": "11-agent-orchestration",
+      "title": "Verified coding-agent orchestration",
+      "url": "lesson-11-agent-orchestration/lesson.html",
+      "record": "lesson-11-agent-orchestration/results/tlc.json",
+      "sourceRecord": "lesson-11-agent-orchestration/results/tlc.json",
+      "module": "lesson-11-agent-orchestration/models/AgentOrchestration.tla",
+      "configDirectory": "lesson-11-agent-orchestration/models",
+      "summary": "Model a coding agent as a fallible distributed worker. Establish who may submit an artifact, which exact revision was verified, and why a retried publication must retain the same logical intent ID.",
+      "cases": [
+        "safe",
+        "live",
+        "broken-stale",
+        "broken-gate",
+        "broken-dup",
+        "unfair",
+        "success",
+        "overclaim"
+      ]
+    }
+  ]
+}
