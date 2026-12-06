@@ -1,0 +1,1401 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lesson 11 | Verified coding-agent orchestration</title><style>*{box-sizing:border-box}html{scroll-behavior:smooth;color-scheme:dark}body{margin:0;background:#0b1421;color:#e0e9f3;font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1080px;margin:auto;padding:32px 28px 70px}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.13;letter-spacing:-.04em;color:#f2f7ff;margin:24px 0}h2{font-size:1.65rem;line-height:1.25;border-top:1px solid #34465b;padding-top:28px;margin-top:46px;color:#d3e5fc;scroll-margin-top:18px}h3{font-size:1.22rem;color:#a9cbef;margin:28px 0 10px}h4{font-size:1.05rem;color:#b7d7f5;margin-bottom:8px}a{color:#8ac6ff}p{margin:12px 0}strong{color:#f2f7ff}nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 20px;padding:18px 0;border-bottom:1px solid #34465b}nav a{font-size:.9rem;text-decoration:none}nav a:hover{text-decoration:underline}.eyebrow{letter-spacing:.15em;color:#91afd0;font-weight:700;font-size:.78rem;text-transform:uppercase}.table-scroll{overflow:auto;margin:18px 0}table{border-collapse:collapse;width:100%;font-size:.91rem;background:#111e2e}th,td{padding:10px 12px;border-bottom:1px solid #2c4055;text-align:left;vertical-align:top}th{background:#1a2c43;color:#d9e9ff}tr:nth-child(even){background:#142235}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.88em;color:#c4e2ff;overflow-wrap:anywhere}pre{background:#070f1b;border:1px solid #30445d;padding:16px;overflow:auto;border-radius:8px;line-height:1.45;tab-size:2}pre code{overflow-wrap:normal;white-space:pre;color:#d4e6f8}details{border:1px solid #34465b;border-radius:8px;margin:12px 0;padding:12px 16px;background:#111e2e}summary{cursor:pointer;font-weight:650;color:#cbe0fb}details[open] summary{margin-bottom:12px}.diagram{overflow:auto;background:#111e2e;border:1px solid #34465b;border-radius:8px;padding:12px}.diagram svg{display:block;width:100%;min-width:650px}footer{margin-top:48px;color:#91a8bf;font-size:.9rem}li{margin:5px 0} @media(max-width:600px){main{padding:20px 15px 40px}th,td{padding:8px}h2{font-size:1.4rem}} @media print{body{background:white;color:#111;color-scheme:light}main{max-width:none;padding:0}h1,h2,h3,h4,strong,code,summary{color:#111}table,th,tr:nth-child(even),details,pre{background:white;color:#111}pre code{color:#111}nav{display:none}}</style></head><body><main><div class="eyebrow">TLA+ learning lab / advanced extension</div><nav aria-label="Lesson navigation"><a href="#section-1">1. Starting point: your existing curriculum</a><a href="#section-2">2. System and threat model</a><a href="#section-3">3. From protocol to TLA+</a><a href="#section-4">4. Safety argument: inductive strengthening</a><a href="#section-5">5. Liveness: termination is not successful completion</a><a href="#section-6">6. Model checking laboratory</a><a href="#section-7">7. Worked exercises (try first, then reveal)</a><a href="#section-8">8. Production mapping: from specification to a solo software factory</a><a href="#section-9">9. Unknown unknowns: where to extend next</a><a href="#section-10">10. Source appendix and reproducibility</a></nav><h1>Lesson 11 · Verified coding-agent orchestration</h1>
+<p><strong>Advanced TLA+ lab | 3–5 hours | Prerequisites: projects 09 and 10</strong></p>
+<p>A coding agent is an unreliable distributed worker, not the authority that decides what ships. A successful run, a passing test, and a successful publication are three different events. This lesson makes those distinctions executable.</p>
+<p><strong>Verification status:</strong> Independent finite-state exploration completed, all eight cases behaved as expected at two bounds. TLC itself was not available; the TLA+ source and configurations are supplied but have not been parsed or executed by TLC. No changes were made to the original repository.</p>
+<h2 id="section-1">1. Starting point: your existing curriculum</h2>
+<p>Read-only source: <a href="https://github.com/az9713/tla-plus-learning-lab/blob/main/curriculum.json">curriculum.json on main</a>, Git blob <code>d3ea11cc1c8915d9a67099d72aa720a3172cd867</code>. The following mapping comes from the retrieved entries, not from assumptions about the project names.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Project</th>
+  <th>Original protocol</th>
+  <th>Extension in this lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>09 · RetryQueue</td>
+  <td>Two workers, two claims, old tickets survive expiry; correct commit requires current authority. Broken mode admits stale tickets. Fair progress includes explicit failure.</td>
+  <td>Three attempts by default; every claim allocates a globally unique epoch within this job; a ticket survives expiration and even reuse of the same worker identity. Submission and publication are different operations.</td>
+</tr>
+<tr>
+  <td>10 · LostAck</td>
+  <td>One message, two sends, lost acknowledgement; receiver checks durable <code>seen</code> and re-acknowledges duplicate messages. Data messages are not dropped.</td>
+  <td>Stable publication ID; sealed immutable revision; wire may also be dropped; receiver deduplicates publication effect; coordinator can finish <code>uncertain</code> if acknowledgements never arrive.</td>
+</tr>
+<tr>
+  <td>New · revision-specific verification</td>
+  <td>Neither original model establishes that evidence belongs to the artifact being published.</td>
+  <td>Asynchronous checker results indexed by revision. A superseded revision can still return a passing result. Seal requires a pass for the <em>current</em> revision, atomically freezing it.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The original lessons' core insight survives: at-most-once <strong>acceptance</strong> is not at-most-once <strong>execution</strong>. A coding agent can run commands twice, create two artifacts and consume twice the compute even if the orchestrator accepts only one final outcome. Separate deduplication at each irreversible effect boundary is required.</p>
+<h3>Objectives</h3>
+<p>By the end you should be able to (1) design an authority protocol with fencing, (2) distinguish revision identity from attempt identity and logical operation identity, (3) formulate inductive invariants for acceptance and publication, (4) derive conditional liveness from fairness and finite budgets, (5) interpret negative TLC traces, and (6) map each atomic action to a concrete implementation boundary in a coding-agent harness.</p>
+<h2 id="section-2">2. System and threat model</h2>
+<p>One logical coding task, two interchangeable workers A and B, one trusted coordinator, asynchronous verification service, one trusted publication receiver. Workers can stall, continue after expiry, retry, and return out of order. Verification can pass or fail and can complete after rework. Publication messages and acknowledgements can be lost. Workers cannot directly mutate the coordinator state, verification attestations, or publication receiver; a malicious worker bypassing the harness is outside the model.</p>
+<p><strong>Model choices:</strong> attempts and revisions are both represented by positive, non-repeating integers. Every submitted revision comes from exactly one ticket, consumed on submission. An attempt produces at most one candidate. The revision is an abstraction of an immutable artifact, not the mutable contents of a worktree. A job has only one publication intent. Real systems need distinct attempt epoch, commit/tree digest, verification-policy digest and publication ID. The toy model treats policy, base revision and target as constant and has no clock, crash recovery, Byzantine verifiers, concurrent jobs, artifact corruption, real Git remote, or cross-system transaction implementation.</p>
+<h3>State and lifecycle</h3>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Field</th>
+  <th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>phase</code></td>
+  <td>queued, running, review, publishing, done, failed, uncertain</td>
+</tr>
+<tr>
+  <td><code>epoch</code></td>
+  <td>Number of claims so far; strictly increasing on Claim</td>
+</tr>
+<tr>
+  <td><code>tickets</code></td>
+  <td>Outstanding worker/epoch pairs, including expired authority</td>
+</tr>
+<tr>
+  <td><code>current</code></td>
+  <td>Candidate revision, or 0 when absent</td>
+</tr>
+<tr>
+  <td><code>pending</code>, <code>passed</code>, <code>rejected</code></td>
+  <td>Sets of exact revision IDs; old evidence remains after Rework</td>
+</tr>
+<tr>
+  <td><code>stale</code></td>
+  <td>Monotone ghost variable recording whether any stale submit was accepted</td>
+</tr>
+<tr>
+  <td><code>sealed</code></td>
+  <td>Frozen publication revision, 0 until Seal</td>
+</tr>
+<tr>
+  <td><code>sent</code>, <code>wire</code>, <code>ack</code></td>
+  <td>Publication transmissions and single-slot channel state</td>
+</tr>
+<tr>
+  <td><code>seen</code>, <code>effects</code>, <code>effectRev</code></td>
+  <td>Durable receiver deduplication record, ghost effect count, revision of effect</td>
+</tr>
+</tbody>
+</table></div>
+<p>The phase diagram below is a coordinator state machine, not a timeline; checks may complete independently while in any active phase. After sealing, pending irrelevant checks are abandoned in the abstraction.</p>
+<div class="diagram"><svg viewBox="0 0 820 250" role="img" aria-label="Queued to running to review to publishing to done with retry and terminal failure branches">
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#a9bedb"/></marker></defs>
+<g fill="#162b45" stroke="#52799e" stroke-width="1.4"><rect x="18" y="60" width="115" height="44" rx="8"/><rect x="180" y="60" width="115" height="44" rx="8"/><rect x="342" y="60" width="115" height="44" rx="8"/><rect x="504" y="60" width="135" height="44" rx="8"/><rect x="690" y="60" width="110" height="44" rx="8"/><rect x="18" y="182" width="115" height="42" rx="8"/><rect x="514" y="182" width="115" height="42" rx="8"/></g>
+<g font-size="14" text-anchor="middle" fill="#edf5ff"><text x="75" y="87">queued</text><text x="237" y="87">running</text><text x="399" y="87">review</text><text x="571" y="87">publishing</text><text x="745" y="87">done</text><text x="75" y="208">failed</text><text x="571" y="208">uncertain</text></g>
+<g fill="none" stroke="#a9bedb" stroke-width="1.5" marker-end="url(#arr)"><path d="M133 82H180"/><path d="M295 82H342"/><path d="M457 82H504"/><path d="M639 82H690"/><path d="M75 104V182"/><path d="M237 60V24H75V60"/><path d="M399 104V144H100V104"/><path d="M571 104V182"/></g>
+<g font-size="11" fill="#a9bedb" text-anchor="middle"><text x="155" y="72">Claim</text><text x="318" y="72">Submit</text><text x="481" y="72">Seal</text><text x="664" y="72">Ack</text><text x="147" y="17">Expire</text><text x="250" y="158">Rework</text><text x="113" y="139">GiveUp</text><text x="610" y="144">Exhaust</text></g></svg></div>
+
+<p><code>done</code> = coordinator observed an acknowledgement for the one sealed intent. <code>failed</code> = generation budget exhausted before sealing, so no publication occurred. <code>uncertain</code> = publication budget exhausted; the receiver may have applied the effect zero or one time. It is emphatically not permission to create a new intent and try again blindly.</p>
+<h3>Three different identities</h3>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Identity</th>
+  <th>Example</th>
+  <th>Lifetime and purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Lease token</td>
+  <td><code>(job-42, epoch=7, worker=A)</code></td>
+  <td>Changes on every claim; proves current authority. Use monotonically increasing fencing tokens, not worker name alone.</td>
+</tr>
+<tr>
+  <td>Artifact identity</td>
+  <td><code>(commit SHA, tree digest, base SHA, policy digest)</code></td>
+  <td>Immutable; the verifier attests to precisely this object under a specific policy.</td>
+</tr>
+<tr>
+  <td>Publication ID</td>
+  <td><code>job-42/release-intent-1</code></td>
+  <td>Stable across retransmissions and recovery; receiver deduplicates on this ID and rejects conflicting payloads.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Never key publication deduplication by attempt epoch or delivery sequence. Never key verification by job ID alone. The toy model can reuse epoch as revision because of the explicit one-artifact-per-attempt assumption; a production system generally cannot.</p>
+<h2 id="section-3">3. From protocol to TLA+</h2>
+<p>The module uses a single record variable <code>s</code> and <code>vars == &lt;&lt;s&gt;&gt;</code>. A record update <code>[s EXCEPT !.epoch = @ + 1]</code> preserves every field not listed; <code>@</code> denotes the old field value. A single TLA+ action is one abstract atomic transition. In implementation, it may require a transaction, compare-and-swap, or linearizable service operation.</p>
+<p><code>Spec == Init /\ [][Next]_vars</code> admits all legal transitions plus arbitrary stuttering. A finite sequence of actions is not a proof of eventual completion. <code>FairSpec</code> adds weak fairness (WF) on eight groups of actions, not on every action separately. Terminal <code>Finish</code> is an explicit self-loop so TLC's deadlock check can stay enabled. It is not counted as progress under WF.</p>
+<h3>Critical transitions</h3>
+<p><strong>Claim/Expire/Submit:</strong> Claim increments epoch, allocates one ticket. Expire invalidates authority by leaving <code>running</code>; the ticket remains in the set. <code>Authority(t)</code> requires running phase, ticket membership and matching epoch. There is implicitly exactly one owner per epoch because each Claim inserts exactly one worker/epoch pair. Submit atomically checks authority, consumes the ticket, sets current revision, and requests verification. An expired worker can still run; its result cannot become authoritative in the corrected model.</p>
+<p><strong>Check/Rework/Seal:</strong> Check records a result by revision, not job. Rework invalidates the candidate pointer but does not erase check history; a late result for the abandoned revision can arrive even during the next claim. Seal atomically requires current revision in passed and freezes that same revision. No action changes current/sealed after Seal. Rework is nondeterministically allowed even after a pass, representing changed requirements or a supervisor requesting another candidate.</p>
+<p><strong>Send/Apply/Drop/LoseAck/ObserveAck/Exhaust:</strong> Each Send consumes one budget unit. Apply consumes wire and generates an acknowledgement whether or not it is a duplicate. In the correct mode, <code>seen</code> prevents a second external effect. The effect and durable receiver record are one atomic transition. Drop consumes wire without effect; LoseAck removes knowledge without undoing the effect. ObserveAck terminates successfully; Exhaust terminates with uncertainty. This deliberately models only one immutable publication ID, so <code>seen</code> can be Boolean.</p>
+<h3>Safety specification</h3>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Invariant</th>
+  <th>Meaning</th>
+  <th>Failure detected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>NoStale</code></td>
+  <td>No accepted submission ever lacked current authority</td>
+  <td>Late old ticket accepted after a new claim</td>
+</tr>
+<tr>
+  <td><code>RevisionGate</code></td>
+  <td>Nonzero sealed revision is current and in passed</td>
+  <td>Publishing a newer unverified revision using older evidence</td>
+</tr>
+<tr>
+  <td><code>AtMostOne</code></td>
+  <td>effects ≤ 1</td>
+  <td>Repeated effect after lost acknowledgement</td>
+</tr>
+<tr>
+  <td><code>EffectAuthorized</code></td>
+  <td>Any effect matches a nonzero sealed and verified revision</td>
+  <td>Unauthorized external publication</td>
+</tr>
+<tr>
+  <td><code>AckSound</code></td>
+  <td>ACK or done implies exactly one recorded effect</td>
+  <td>False success or duplicated effect</td>
+</tr>
+<tr>
+  <td><code>SeenSound</code></td>
+  <td>Durable seen iff an effect exists</td>
+  <td>Divergence of dedup record and effect</td>
+</tr>
+<tr>
+  <td><code>Structural</code></td>
+  <td>Type-adjacent consistency of lifecycle, sets, channel and counters</td>
+  <td>Corrupt state transitions</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>TypeOK</code> additionally restricts all field domains. The three broken safety configurations each isolate one primary invariant, instead of letting another invariant mask the intended counterexample. <code>Safety</code> is the conjunction of all seven invariants.</p>
+<h2 id="section-4">4. Safety argument: inductive strengthening</h2>
+<p>For corrected modes <code>ok</code> and <code>nofault</code>, prove an inductive strengthening J of <code>TypeOK /\ Safety</code> plus the following reachable-state facts. This is a paper proof outline for the abstract transition system, not a machine-checked TLAPS theorem.</p>
+<ul>
+<li>H1: Every epoch is claimed at most once; all tickets and requested revisions belong to claimed epochs. At most one ticket was created per epoch; if it has been submitted then it is absent forever. Every running state has its current epoch's ticket. Pending, passed and rejected are pairwise disjoint; every accepted revision is in exactly one of those sets (until no further checks are modeled, at which point pending remains recorded).</li>
+<li>H2: <code>current</code> is zero outside review and publication-related phases; if nonzero it was accepted with valid authority and is the current epoch. A sealed revision exists iff the phase is publishing, done or uncertain. From the first seal onward current and sealed are equal and immutable; passed contains the sealed revision forever.</li>
+<li>H3: Before Seal all publication fields remain at initialization values. After Seal, <code>wire</code> and <code>ack</code> cannot both hold; each Send creates at most one wire copy; each Apply/Drop consumes a copy. <code>effects ≤ sent</code>, <code>seen ⇔ effects = 1</code>, <code>effectRev = sealed</code> if seen and <code>effectRev = 0</code> otherwise. <code>ack ⇒ seen</code>, and done implies ack. Failure before Seal has no effect.</li>
+</ul>
+<p><strong>Base:</strong> Init establishes all fields in their declared types. No tickets, revisions, effects or acknowledgement exist, so all implication premises about authority, seal and delivery are false. H1–H3 and all invariants hold.</p>
+<p><strong>Inductive step:</strong> Assume J in the pre-state. For each action:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Action</th>
+  <th>Preservation argument</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Claim</td>
+  <td>Only from queued, epoch increases by one below the bound; new ticket is unique and current is still zero. No publication state changes.</td>
+</tr>
+<tr>
+  <td>Expire</td>
+  <td>Leaves running, retains tickets, does not create an accepted revision. No old ticket can match a later epoch.</td>
+</tr>
+<tr>
+  <td>Submit</td>
+  <td>Current ticket is unique by H1 and must match current epoch. Consume it and insert its revision into pending, which is fresh by H1. The stale flag remains false. Sets remain disjoint.</td>
+</tr>
+<tr>
+  <td>Check</td>
+  <td>Removes a pending revision and inserts it into exactly one result set. The result is never transferred to another revision. Active-phase restriction prevents post-seal changes.</td>
+</tr>
+<tr>
+  <td>Rework</td>
+  <td>Clears current without changing history or epoch. Only a new Claim can return to running.</td>
+</tr>
+<tr>
+  <td>Seal</td>
+  <td>Requires review and current ∈ passed. Sets sealed=current atomically, leaves active phases permanently, and preserves exact evidence.</td>
+</tr>
+<tr>
+  <td>GiveUp</td>
+  <td>Only queued at exhausted generation budget, hence no publication started.</td>
+</tr>
+<tr>
+  <td>Send</td>
+  <td>Only publishing with no outstanding wire/ack; sent increases within bound, wire becomes true.</td>
+</tr>
+<tr>
+  <td>Apply</td>
+  <td>Consumes one wire. If unseen, changes effects from 0 to 1 and sets seen; otherwise preserves 1. Records sealed revision and sets ack; H2 implies verified revision.</td>
+</tr>
+<tr>
+  <td>Drop / LoseAck</td>
+  <td>Removes only the transport copy or acknowledgement. No durable receiver state or authorization is revoked.</td>
+</tr>
+<tr>
+  <td>ObserveAck</td>
+  <td>Guard and H3 imply exactly one effect; terminal state is done.</td>
+</tr>
+<tr>
+  <td>Exhaust / Finish / stutter</td>
+  <td>Exhaust only at budget with no wire/ack; preserves receiver truth. Finish and stuttering preserve all fields.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Thus <code>Init ⇒ J</code> and <code>J /\ Next ⇒ J'</code> (also <code>J /\ UNCHANGED vars ⇒ J'</code>); temporal induction gives <code>Spec ⇒ []J ⇒ []Safety</code>. This proof depends on abstract atomicity, the trusted service boundary and no token wrap. A finite TLC run is a separate validation step, not a substitute for induction over arbitrary positive bounds.</p>
+<h2 id="section-5">5. Liveness: termination is not successful completion</h2>
+<p>Define <code>Terminal ≜ phase ∈ {done, failed, uncertain}</code>. Two temporal claims are intentionally distinct:</p>
+<ul>
+<li><code>Progress ≜ &lt;&gt;Terminal</code> (every behavior eventually reaches a terminal outcome).</li>
+<li><code>Success ≜ &lt;&gt;(phase = &quot;done&quot;)</code> (coordinator eventually knows publication succeeded).</li>
+</ul>
+<p>Weak fairness of an action A means that if a non-stuttering A remains continuously enabled, it cannot be postponed forever. Fairness of <code>RunResolve = Expire ∨ SubmitAny</code> does <strong>not</strong> require any particular worker to submit successfully. Similarly, fairness of delivery-or-drop does not guarantee delivery, and fairness of acknowledgement-or-loss does not guarantee acknowledgement.</p>
+<h3>Bounded termination theorem</h3>
+<p>Let A=MaxAttempts and S=MaxSends, positive finite integers. Each nonstuttering behavior has at most A claims, A running resolutions, A checks, A reworks, one Seal, one GiveUp, S sends, S wire resolutions, S acknowledgement resolutions, one Exhaust. Consequently at most <code>4A + 3S + 3</code> nonstuttering transitions occur (a deliberately loose upper bound). This argument applies to the corrected model; it does not require a particular scheduling order. The bound is on abstract transitions, not wall-clock time.</p>
+<p>Suppose an infinite fair behavior never reaches Terminal. The finite event bound implies it must eventually stutter forever at a nonterminal state. But in every such reachable state a fair nonstuttering action group is enabled:</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Phase</th>
+  <th>Continuously enabled group if the state stays fixed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>queued</td>
+  <td>ClaimAny if epoch &lt; A, otherwise GiveUp</td>
+</tr>
+<tr>
+  <td>running</td>
+  <td>RunResolve (Expire, or the current ticket's Submit)</td>
+</tr>
+<tr>
+  <td>review</td>
+  <td>ReviewResolve (Rework always possible in <code>ok</code>); in <code>nofault</code>, CheckAny until current passes, then Seal</td>
+</tr>
+<tr>
+  <td>publishing, no wire and no ack</td>
+  <td>SendOrFinish (Send if budget remains; Exhaust otherwise)</td>
+</tr>
+<tr>
+  <td>publishing, wire</td>
+  <td>DeliverOrDrop</td>
+</tr>
+<tr>
+  <td>publishing, ack</td>
+  <td>AckOrLose</td>
+</tr>
+</tbody>
+</table></div>
+<p>This contradicts its WF clause. Therefore <code>FairSpec ⇒ Progress</code> in the corrected modes. Terminal states are absorbing modulo stutter. The proof shows exactly why disabling retries or omitting GiveUp can break progress; and why adding fairness to a disjunction cannot force one favored branch.</p>
+<h3>Stronger theorem under explicit assumptions</h3>
+<p>In <code>nofault</code>, Expire, Rework, Drop, LoseAck and failed Check are disabled. By H1, the first claim has a valid submit enabled. Fairness forces Claim → Submit → passing Check → Seal → Send → Apply → ObserveAck. Since A,S≥1, GiveUp and Exhaust cannot be reached along this path. Thus <code>FairSpec ∧ Mode=nofault ⇒ Success</code>. This is a deliberately idealized availability assumption, not a claim that a real coding agent always produces correct code. In <code>ok</code>, all A attempts can expire, or all S messages/acks can be lost, even under weak fairness. A terminal failure/uncertainty is fair and falsifies Success.</p>
+<p>The practical interpretation: a deadline, timeout, bounded retry budget and reconciliation process can guarantee an outcome classification if their scheduling assumptions hold; they do not guarantee that an impossible coding task succeeds.</p>
+<h2 id="section-6">6. Model checking laboratory</h2>
+<p>Install Java 11+ and obtain <code>tla2tools.jar</code> from <a href="https://github.com/tlaplus/tlaplus/releases/">official TLA+ releases</a>. The <a href="https://github.com/tlaplus/tlaplus/blob/master/USE.md">official CLI instructions</a> describe running TLC and SANY. Extract the source bundle. Open the lab directory in VS Code or Git Bash/PowerShell. From the root:</p>
+<pre><code class="language-sh">python check_model.py
+python check_model.py --attempts 4 --sends 3 --output results/mirror-expanded.json
+python run_tlc.py tla2tools.jar
+</code></pre>
+<p>For individual runs, change to <code>models/</code>:</p>
+<pre><code class="language-sh">java -cp ../tla2tools.jar tla2sany.SANY AgentOrchestration.tla
+java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config safe.cfg AgentOrchestration.tla
+java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config live.cfg AgentOrchestration.tla
+java -cp ../tla2tools.jar tlc2.TLC -workers 1 -config broken-gate.cfg AgentOrchestration.tla
+</code></pre>
+<p>The negative cases deliberately return violations. <code>run_tlc.py</code> captures actual exit codes and full logs, distinguishing expected named violations from syntax errors, tool errors and unexpected results. Default timeout is 180 seconds per case, configurable with <code>--timeout</code>. Do not disable deadlock checking. No symmetry reduction or state constraints are used. TLC's exact generated-state counts can differ from the mirror; this is not a claim of TLC equivalence.</p>
+<h3>Actual vs expected results</h3>
+<p>All eight configurations use A,B workers, 3 attempts, 2 sends. A second mirror run uses 4 attempts, 3 sends. <strong>Actual below means Python mirror; TLC status is NOT RUN for all eight.</strong></p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Configuration</th>
+  <th>Check</th>
+  <th>Expected</th>
+  <th>Mirror 3/2</th>
+  <th>Mirror 4/3</th>
+  <th>TLC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>safe.cfg</code></td>
+  <td>All safety invariants</td>
+  <td>PASS</td>
+  <td>PASS</td>
+  <td>PASS</td>
+  <td>NOT RUN</td>
+</tr>
+<tr>
+  <td><code>live.cfg</code></td>
+  <td>Fair terminal progress</td>
+  <td>PASS</td>
+  <td>PASS</td>
+  <td>PASS</td>
+  <td>NOT RUN</td>
+</tr>
+<tr>
+  <td><code>broken-stale.cfg</code></td>
+  <td>NoStale</td>
+  <td>FAIL</td>
+  <td>FAIL</td>
+  <td>FAIL</td>
+  <td>NOT RUN</td>
+</tr>
+<tr>
+  <td><code>broken-gate.cfg</code></td>
+  <td>RevisionGate</td>
+  <td>FAIL</td>
+  <td>FAIL</td>
+  <td>FAIL</td>
+  <td>NOT RUN</td>
+</tr>
+<tr>
+  <td><code>broken-dup.cfg</code></td>
+  <td>AtMostOne</td>
+  <td>FAIL</td>
+  <td>FAIL</td>
+  <td>FAIL</td>
+  <td>NOT RUN</td>
+</tr>
+<tr>
+  <td><code>unfair.cfg</code></td>
+  <td>Progress without fairness</td>
+  <td>FAIL</td>
+  <td>FAIL</td>
+  <td>FAIL</td>
+  <td>NOT RUN</td>
+</tr>
+<tr>
+  <td><code>success.cfg</code></td>
+  <td>Success, no faults</td>
+  <td>PASS</td>
+  <td>PASS</td>
+  <td>PASS</td>
+  <td>NOT RUN</td>
+</tr>
+<tr>
+  <td><code>overclaim.cfg</code></td>
+  <td>Success, faults allowed</td>
+  <td>FAIL</td>
+  <td>FAIL</td>
+  <td>FAIL</td>
+  <td>NOT RUN</td>
+</tr>
+</tbody>
+</table></div>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Mode</th>
+  <th style="text-align:right">States 3/2</th>
+  <th style="text-align:right">Edges 3/2</th>
+  <th style="text-align:right">States 4/3</th>
+  <th style="text-align:right">Edges 4/3</th>
+  <th style="text-align:right">Deadlocks</th>
+  <th>Non-stutter DAG</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td><code>ok</code></td>
+  <td style="text-align:right">870</td>
+  <td style="text-align:right">1,493</td>
+  <td style="text-align:right">5,306</td>
+  <td style="text-align:right">9,522</td>
+  <td style="text-align:right">0 / 0</td>
+  <td>True / True</td>
+</tr>
+<tr>
+  <td><code>stale</code></td>
+  <td style="text-align:right">1,484</td>
+  <td style="text-align:right">2,517</td>
+  <td style="text-align:right">11,806</td>
+  <td style="text-align:right">20,766</td>
+  <td style="text-align:right">0 / 0</td>
+  <td>True / True</td>
+</tr>
+<tr>
+  <td><code>gate</code></td>
+  <td style="text-align:right">1,150</td>
+  <td style="text-align:right">1,893</td>
+  <td style="text-align:right">8,146</td>
+  <td style="text-align:right">13,640</td>
+  <td style="text-align:right">0 / 0</td>
+  <td>True / True</td>
+</tr>
+<tr>
+  <td><code>dup</code></td>
+  <td style="text-align:right">994</td>
+  <td style="text-align:right">1,648</td>
+  <td style="text-align:right">7,178</td>
+  <td style="text-align:right">12,018</td>
+  <td style="text-align:right">0 / 0</td>
+  <td>True / True</td>
+</tr>
+<tr>
+  <td><code>nofault</code></td>
+  <td style="text-align:right">9</td>
+  <td style="text-align:right">10</td>
+  <td style="text-align:right">9</td>
+  <td style="text-align:right">10</td>
+  <td style="text-align:right">0 / 0</td>
+  <td>True / True</td>
+</tr>
+</tbody>
+</table></div>
+<p>The environment had OpenJDK 21.0.12.1 but no TLC JAR. Direct GitHub download failed due to DNS; the alternate binary retrieval also failed. No SANY parser, TLC execution or TLAPS checking occurred. Therefore the provided <code>.tla</code> and <code>.cfg</code> files are intended to be runnable but remain unvalidated by the actual toolchain.</p>
+<p>The independent Python program enumerates all reachable states using BFS and records shortest witnesses for each violated invariant. It checks for explicit deadlocks and uses Kahn's topological algorithm to establish the non-stuttering graph is a DAG for each explored mode and bound. Any infinite behavior then eventually stutters; a stuttering suffix is fair iff none of the WF groups has a nonstuttering transition enabled. The temporal checker applies this criterion only when the graph is acyclic. The targets are absorbing. This constitutes a complete check of those temporal claims for the <strong>mirror's finite graph</strong>, not an interpretation of TLA+ syntax. Full JSON contains state-by-state traces, counts and phase distributions. No dependencies outside Python standard library.</p>
+<h3>Actual shortest counterexamples at default bounds</h3>
+<h4>Stale authority · NoStale</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th style="text-align:right">Step</th>
+  <th>Action</th>
+  <th>phase</th>
+  <th>epoch</th>
+  <th>tickets</th>
+  <th>current</th>
+  <th>stale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td style="text-align:right">0</td>
+  <td><code>Init</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>0</code></td>
+  <td><code>[]</code></td>
+  <td><code>0</code></td>
+  <td><code>false</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">1</td>
+  <td><code>Claim(A)</code></td>
+  <td><code>&quot;running&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>[[&quot;A&quot;,1]]</code></td>
+  <td><code>0</code></td>
+  <td><code>false</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">2</td>
+  <td><code>Expire</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>[[&quot;A&quot;,1]]</code></td>
+  <td><code>0</code></td>
+  <td><code>false</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">3</td>
+  <td><code>Claim(A)</code></td>
+  <td><code>&quot;running&quot;</code></td>
+  <td><code>2</code></td>
+  <td><code>[[&quot;A&quot;,1],[&quot;A&quot;,2]]</code></td>
+  <td><code>0</code></td>
+  <td><code>false</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">4</td>
+  <td><code>Submit(A,1)</code></td>
+  <td><code>&quot;review&quot;</code></td>
+  <td><code>2</code></td>
+  <td><code>[[&quot;A&quot;,2]]</code></td>
+  <td><code>1</code></td>
+  <td><code>true</code></td>
+</tr>
+</tbody>
+</table></div>
+<h4>Mismatched revision · RevisionGate</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th style="text-align:right">Step</th>
+  <th>Action</th>
+  <th>phase</th>
+  <th>current</th>
+  <th>pending</th>
+  <th>passed</th>
+  <th>sealed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td style="text-align:right">0</td>
+  <td><code>Init</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>0</code></td>
+  <td><code>[]</code></td>
+  <td><code>[]</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">1</td>
+  <td><code>Claim(A)</code></td>
+  <td><code>&quot;running&quot;</code></td>
+  <td><code>0</code></td>
+  <td><code>[]</code></td>
+  <td><code>[]</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">2</td>
+  <td><code>Submit(A,1)</code></td>
+  <td><code>&quot;review&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>[1]</code></td>
+  <td><code>[]</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">3</td>
+  <td><code>Check(1,True)</code></td>
+  <td><code>&quot;review&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>[]</code></td>
+  <td><code>[1]</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">4</td>
+  <td><code>Rework</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>0</code></td>
+  <td><code>[]</code></td>
+  <td><code>[1]</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">5</td>
+  <td><code>Claim(A)</code></td>
+  <td><code>&quot;running&quot;</code></td>
+  <td><code>0</code></td>
+  <td><code>[]</code></td>
+  <td><code>[1]</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">6</td>
+  <td><code>Submit(A,2)</code></td>
+  <td><code>&quot;review&quot;</code></td>
+  <td><code>2</code></td>
+  <td><code>[2]</code></td>
+  <td><code>[1]</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">7</td>
+  <td><code>Seal</code></td>
+  <td><code>&quot;publishing&quot;</code></td>
+  <td><code>2</code></td>
+  <td><code>[2]</code></td>
+  <td><code>[1]</code></td>
+  <td><code>2</code></td>
+</tr>
+</tbody>
+</table></div>
+<h4>Lost ACK · AtMostOne</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th style="text-align:right">Step</th>
+  <th>Action</th>
+  <th>phase</th>
+  <th>sealed</th>
+  <th>sent</th>
+  <th>wire</th>
+  <th>ack</th>
+  <th>seen</th>
+  <th>effects</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td style="text-align:right">0</td>
+  <td><code>Init</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>0</code></td>
+  <td><code>0</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">1</td>
+  <td><code>Claim(A)</code></td>
+  <td><code>&quot;running&quot;</code></td>
+  <td><code>0</code></td>
+  <td><code>0</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">2</td>
+  <td><code>Submit(A,1)</code></td>
+  <td><code>&quot;review&quot;</code></td>
+  <td><code>0</code></td>
+  <td><code>0</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">3</td>
+  <td><code>Check(1,True)</code></td>
+  <td><code>&quot;review&quot;</code></td>
+  <td><code>0</code></td>
+  <td><code>0</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">4</td>
+  <td><code>Seal</code></td>
+  <td><code>&quot;publishing&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>0</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">5</td>
+  <td><code>Send</code></td>
+  <td><code>&quot;publishing&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>1</code></td>
+  <td><code>true</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">6</td>
+  <td><code>Apply</code></td>
+  <td><code>&quot;publishing&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>1</code></td>
+  <td><code>false</code></td>
+  <td><code>true</code></td>
+  <td><code>true</code></td>
+  <td><code>1</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">7</td>
+  <td><code>LoseAck</code></td>
+  <td><code>&quot;publishing&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>1</code></td>
+  <td><code>false</code></td>
+  <td><code>false</code></td>
+  <td><code>true</code></td>
+  <td><code>1</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">8</td>
+  <td><code>Send</code></td>
+  <td><code>&quot;publishing&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>2</code></td>
+  <td><code>true</code></td>
+  <td><code>false</code></td>
+  <td><code>true</code></td>
+  <td><code>1</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">9</td>
+  <td><code>Apply</code></td>
+  <td><code>&quot;publishing&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>2</code></td>
+  <td><code>false</code></td>
+  <td><code>true</code></td>
+  <td><code>true</code></td>
+  <td><code>2</code></td>
+</tr>
+</tbody>
+</table></div>
+<h4>No fairness · Progress</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th style="text-align:right">Step</th>
+  <th>Action</th>
+  <th>phase</th>
+  <th>epoch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td style="text-align:right">0</td>
+  <td><code>Init</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">1</td>
+  <td><code>STUTTER forever</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>0</code></td>
+</tr>
+</tbody>
+</table></div>
+<h4>Fair failure · Success</h4>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th style="text-align:right">Step</th>
+  <th>Action</th>
+  <th>phase</th>
+  <th>epoch</th>
+  <th>effects</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td style="text-align:right">0</td>
+  <td><code>Init</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>0</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">1</td>
+  <td><code>Claim(A)</code></td>
+  <td><code>&quot;running&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">2</td>
+  <td><code>Expire</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>1</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">3</td>
+  <td><code>Claim(A)</code></td>
+  <td><code>&quot;running&quot;</code></td>
+  <td><code>2</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">4</td>
+  <td><code>Expire</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>2</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">5</td>
+  <td><code>Claim(A)</code></td>
+  <td><code>&quot;running&quot;</code></td>
+  <td><code>3</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">6</td>
+  <td><code>Expire</code></td>
+  <td><code>&quot;queued&quot;</code></td>
+  <td><code>3</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">7</td>
+  <td><code>GiveUp</code></td>
+  <td><code>&quot;failed&quot;</code></td>
+  <td><code>3</code></td>
+  <td><code>0</code></td>
+</tr>
+<tr>
+  <td style="text-align:right">8</td>
+  <td><code>STUTTER forever</code></td>
+  <td><code>&quot;failed&quot;</code></td>
+  <td><code>3</code></td>
+  <td><code>0</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>A useful diagnostic distinction: the first broken gate witness fails at Seal, before any irreversible effect. The mirror also found EffectAuthorized violations in that mode. Broken dedup violates both AtMostOne and AckSound. Broken stale isolates NoStale even if a valid check later passes on the wrong candidate. These are different requirements; none implies all the others.</p>
+<h2 id="section-7">7. Worked exercises (try first, then reveal)</h2>
+<details><summary>1 · Same worker, old lease: construct a counterexample to owner-only fencing.</summary>
+
+<p>Claim A at epoch 1, expire, claim A at epoch 2, receive the original ticket (A,1). Owner-only fencing sees A in both cases. The repair checks the monotonic epoch <em>and</em> worker identity/current phase atomically. The actual shortest broken-stale trace uses this same-worker reuse. To expand the model to an explicit owner field, maintain <code>running ⇒ ∃! t ∈ tickets : t = (owner,epoch)</code> and clear owner on leaving running. Compare epoch-only with worker/epoch under a model in which a worker can forge another ticket: the trust assumption must be strengthened or a signed capability introduced.</p>
+</details>
+
+<details><summary>2 · Late verification: does clearing passed on Rework fix a job-level boolean gate?</summary>
+
+<p>No. Claim 1, Submit 1, Rework before Check 1, Claim 2, Submit 2, delayed Check(1,TRUE), then Seal. Clearing the job-level flag earlier does not prevent a delayed result setting it again. Check exact revision at the publication boundary. Experiment: in <code>broken-gate</code>, find a witness with Check(1,TRUE) occurring after Submit 2; the shortest witness in the logs happens earlier but this alternative is legal. In the corrected model, Seal remains disabled until Check(2,TRUE). A policy change also needs a new verification identity even if revision bytes do not change.</p>
+</details>
+
+<details><summary>3 · Lost ACK: prove why `uncertain` cannot mean "publication did not happen".</summary>
+
+<p>After a successful Seal: Send, Apply, LoseAck, Send, Apply, LoseAck, Exhaust. In corrected mode effects=1, seen=TRUE, ack=FALSE. Another trace Send, Drop, Send, Drop, Exhaust gives effects=0 with the same sender-visible state. Neither absence of ACK nor exhausted budget reveals receiver truth. Query the durable receiver by the <em>original</em> intent ID. If retrying beyond the modeled budget, use that ID and the identical payload; do not manufacture a new intent.</p>
+</details>
+
+<details><summary>4 · Crash consistency: split Apply into effect and write-seen.</summary>
+
+<p>Add a crash action between the two writes. If the receiver performs the effect first, crashes, and loses volatile <code>seen</code>, a later retransmission repeats the effect. If it writes seen first and crashes before effect, a duplicate may ACK an effect that never happened. The repair is a single transaction if effect and record live in one transactional store; otherwise require a downstream idempotency contract, an atomic conditional effect, or an explicit reconciliation protocol. A transactional outbox by itself ensures durable dispatch, not exactly-once external effects. Add invariant <code>seen ⇔ effects=1</code> and observe which split fails first. A true durable recovery model needs explicit persistent and volatile state.</p>
+</details>
+
+<details><summary>5 · Fairness: why is WF(Next) not a suitable general replacement for per-stage fairness?</summary>
+
+<p>In this particular finite-event model, WF(Next) alone is sufficient for terminal progress because all nonterminal states enable some nonstuttering action and the graph has no nonstuttering cycles. In a future model with unbounded heartbeats or arbitrary renewals, unrelated Next actions could run forever while an important stage starves. Per-group fairness is a more explicit scheduling contract, but can also be insufficient when an action is only intermittently enabled. Strong fairness (SF) requires eventual execution if enabled infinitely often; it is a stronger environmental assumption, not something the model checker manufactures. Test the current model with <code>unfair.cfg</code> and then replace all fairness clauses by WF_vars(Next); reason before running TLC.</p>
+</details>
+
+<details><summary>6 · Model extension: multiple revisions per attempt and multiple required checks.</summary>
+
+<p>Introduce <code>revCounter</code>, immutable revision IDs, and <code>Required ⊆ CheckKinds</code> as a finite constant. A verifier result should be keyed by <code>(revision, policy, kind)</code> and carry a status, e.g. a relation <code>pass ⊆ Revs × Policies × CheckKinds</code>. Gate: <code>∀ k ∈ Required : ⟨current, currentPolicy, k⟩ ∈ pass</code>. Rework allocates a new revision; an attempt can submit several versions only if the phase protocol explicitly permits it. A mutable policy must be snapshotted at Seal or changed under a compare-and-swap. Extend the ghost history to record which policy and evidence snapshot authorized each publication. Make the invariant fail by changing the policy after all checks pass but before Seal. Recheck the finite-event argument: a new revision limit is needed if agents can generate endlessly within an attempt.</p>
+</details>
+
+<details><summary>7 · Stronger completion claims: show a fair failure and derive a realistic conditional theorem.</summary>
+
+<p>Run <code>overclaim.cfg</code>: every Claim can be followed by Expire, then GiveUp, an infinite terminal stutter. All WF conditions hold. An eventual-success theorem requires additional assumptions, e.g. at least one acceptable candidate arrives before generation budget exhaustion, policy permits sealing it instead of rework, and at least one delivery and observed acknowledgement occur before send budget exhaustion. Fairness alone implies none of those conditions. To express realistic conditional progress, model a fault budget or a stabilization point with sufficient retries remaining, then prove the new theorem. <code>success.cfg</code> checks the simplest no-fault special case.</p>
+</details>
+
+<h2 id="section-8">8. Production mapping: from specification to a solo software factory</h2>
+<p>Treat the orchestration layer as a small deterministic trusted kernel around probabilistic coding agents. The worker may be Claude Code, Codex, or another agent; its output cannot be its own acceptance certificate. Use isolated worktrees or ephemeral environments, read-only artifact storage, a trusted verifier and a privileged publisher. Reserve write-to-main credentials for the publisher.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Abstract action</th>
+  <th>Suggested harness implementation</th>
+  <th>Atomicity / failure obligation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Claim</td>
+  <td>DB row transaction or CAS increments epoch, assigns worker, lease deadline; returns ticket</td>
+  <td>No two authoritative grants for one epoch; use DB/server time for expiry.</td>
+</tr>
+<tr>
+  <td>Expire</td>
+  <td>Compare-and-swap on phase and epoch after deadline</td>
+  <td>Does not kill remote process. Cancel best-effort; fence all authoritative writes.</td>
+</tr>
+<tr>
+  <td>Submit</td>
+  <td>Upload content-addressed artifact; conditional update running/epoch/worker/deadline; enqueue verification via transactional outbox</td>
+  <td>Immutable artifact, check-and-write atomically; a stale upload may exist but never advances pointer.</td>
+</tr>
+<tr>
+  <td>Check</td>
+  <td>Isolated CI runner checks exact artifact digest, policy, base and environment; durable authenticated attestation</td>
+  <td>No mutable branch-name-only evidence; tests from trusted policy, not agent-edited checks alone.</td>
+</tr>
+<tr>
+  <td>Rework</td>
+  <td>Invalidate current candidate; preserve old attestations for audit</td>
+  <td>CAS phase/version; stale results indexed independently.</td>
+</tr>
+<tr>
+  <td>Seal</td>
+  <td>Transaction locks job, verifies all required attestations against current artifact and policy, writes immutable intent and outbox entry</td>
+  <td>Avoid check-to-use race; intent cannot be silently changed.</td>
+</tr>
+<tr>
+  <td>Send</td>
+  <td>Outbox worker sends same publication ID and payload</td>
+  <td>At-least-once retries permitted; attempt count separate from idempotency key.</td>
+</tr>
+<tr>
+  <td>Apply</td>
+  <td>Receiver performs conditional atomic publication and dedup</td>
+  <td>Must enforce actual target's contract. Re-ack duplicates; reject payload conflicts.</td>
+</tr>
+<tr>
+  <td>ObserveAck</td>
+  <td>Authenticate receipt and match publication ID, payload and receiver outcome; CAS to done</td>
+  <td>A transport HTTP 200 alone is insufficient proof of durable effect.</td>
+</tr>
+<tr>
+  <td>Exhaust</td>
+  <td>Mark uncertain; reconciliation probes original ID</td>
+  <td>Don't start fresh release automatically; record evidence and alert operator.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Implementation sketch (PostgreSQL-style pseudocode)</h3>
+<pre><code class="language-sql">-- Submit: the lease check and authoritative pointer update are one operation.
+UPDATE jobs SET phase='review', current_digest=:digest
+WHERE job_id=:job AND phase='running' AND epoch=:epoch
+  AND owner=:worker AND lease_expires_at &gt; clock_timestamp();
+-- Require rowcount=1; insert verify outbox in the SAME transaction.
+-- Expiry is evaluated at the DB decision point; define lease semantics precisely.
+
+-- Seal: under a transaction with the job/policy row locked:
+-- assert phase == review and current_digest == candidate_digest
+-- assert all RequiredChecks have a trusted pass for
+-- (candidate_digest, base_sha, policy_digest, environment_digest)
+-- insert immutable publication_intent(job_id, intent_id, payload_digest, ...)
+-- enforce UNIQUE(job_id) for the one-intent-per-job abstraction
+-- update phase='publishing'; insert dispatch outbox; commit.
+</code></pre>
+<p>A real Git target may not offer a general idempotency-key API. One option is conditional ref update against the expected old commit (compare-and-swap), combined with a durable intent ledger and reconciliation against the exact desired commit. For a real protected main branch, verify the <em>actual merge candidate</em> with required checks, enforce expected base/head and permissions, and let the trusted merge mechanism make the atomic ref decision. A ref update and a separate ledger transaction do not become atomic by naming them one TLA+ action. If an external operation is not intrinsically idempotent or queryable, keep its uncertainty visible and expand the model before claiming exactly-once semantics. For example, notification emails or cloud deployments need their own deduplication boundaries.</p>
+<h3>Event schema and fault injection</h3>
+<p>Log append-only events with <code>job_id</code>, <code>event_id</code>, monotonic job version, epoch, worker, candidate digest, verification policy digest, intent ID, attempt number, observed outcome and timestamp. Never infer authorization from event order alone when events originate on different hosts. Replay a causally ordered stream against the modeled transition rules; use durable state as the source of truth and traces to audit it.</p>
+<div class="table-scroll"><table>
+<thead>
+<tr>
+  <th>Fault test</th>
+  <th>Expected assertion</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Pause worker A, expire its lease, reassign A/B, resume first process</td>
+  <td>Old submission rejected by epoch CAS.</td>
+</tr>
+<tr>
+  <td>Delay CI pass for revision 1 until revision 2 is current</td>
+  <td>Seal rejects stale evidence.</td>
+</tr>
+<tr>
+  <td>Mutate candidate between checks and Seal</td>
+  <td>CAS or digest check prevents mismatched publication.</td>
+</tr>
+<tr>
+  <td>Drop response after receiver commits, resend same intent</td>
+  <td>Exactly one effect; duplicate returns original receipt.</td>
+</tr>
+<tr>
+  <td>Drop all sends or all acknowledgements</td>
+  <td>Coordinator becomes uncertain, no blind new intent.</td>
+</tr>
+<tr>
+  <td>Crash between outbox insert and dispatch, restart</td>
+  <td>Durable dispatch resumes with same ID.</td>
+</tr>
+<tr>
+  <td>Race target base change against publish</td>
+  <td>Conditional target operation rejects; no silent change of candidate.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Run these fault injections in an isolated sandbox, not against production. Compare harness traces with the model. Model checking of the abstract protocol alone cannot establish that the implementation refines it; build a refinement map from durable database rows, authoritative artifact digests and receiver records to <code>s</code>, then prove or test each concrete transaction is a modeled step or stutter.</p>
+<h2 id="section-9">9. Unknown unknowns: where to extend next</h2>
+<p>The model makes one job and one publication intent finite. The next high-value research challenge is compositional verification of a coding-agent factory: many tasks, a DAG of dependencies, cancellation, multiple shared targets, and resource constraints. Model the parent/child handoff so downstream verification is invalidated when upstream artifacts change. Separate proof of authorization from proof of artifact correctness; passing tests establishes evidence under a policy, not semantic correctness of arbitrary code. Introduce untrusted worker behavior and make publishing credentials inaccessible to workers; otherwise an agent can bypass every modeled gate. Add policy versioning, verifier identity, and crash/recovery, then prove a refinement to this simpler model where possible.</p>
+<p>A practical capstone: implement a minimal coordinator with SQLite or PostgreSQL, isolated worktrees, a fake receiver with durable idempotency records and fault injection. First reproduce all three negative traces in the real harness. Then repair them and replay the same tests. Finally write a second model with durable vs volatile state, multiple jobs and a target CAS. This is a stronger foundation for an agent orchestration framework than a more elaborate prompting framework alone.</p>
+<h2 id="section-10">10. Source appendix and reproducibility</h2>
+<p>The following module and configs are embedded so this HTML remains usable offline. The ZIP contains the same source, lesson Markdown, both complete mirror reports, checker and TLC runner. No repository writes or external publication occurred.</p>
+<details class="source"><summary>models/AgentOrchestration.tla</summary><pre><code>---------------------- MODULE AgentOrchestration ----------------------
+EXTENDS Naturals, FiniteSets
+CONSTANTS Workers, MaxAttempts, MaxSends, Mode
+ASSUME /\ Workers # {} /\ MaxAttempts \in Nat \ {0}
+       /\ MaxSends \in Nat \ {0}
+       /\ Mode \in {&quot;ok&quot;, &quot;stale&quot;, &quot;gate&quot;, &quot;dup&quot;, &quot;nofault&quot;}
+VARIABLE s
+vars == &lt;&lt;s&gt;&gt;
+Epochs == 1..MaxAttempts
+Tickets == Workers \X Epochs
+NoFault == Mode = &quot;nofault&quot;
+Terminal == s.phase \in {&quot;done&quot;, &quot;failed&quot;, &quot;uncertain&quot;}
+Active == s.phase \in {&quot;queued&quot;, &quot;running&quot;, &quot;review&quot;}
+Init == s = [phase |-&gt; &quot;queued&quot;, epoch |-&gt; 0, tickets |-&gt; {},
+             current |-&gt; 0, pending |-&gt; {}, passed |-&gt; {}, rejected |-&gt; {},
+             stale |-&gt; FALSE, sealed |-&gt; 0, sent |-&gt; 0, wire |-&gt; FALSE,
+             ack |-&gt; FALSE, seen |-&gt; FALSE, effects |-&gt; 0, effectRev |-&gt; 0]
+Claim(w) ==
+  /\ s.phase = &quot;queued&quot; /\ s.epoch &lt; MaxAttempts
+  /\ s&#x27; = [s EXCEPT !.phase = &quot;running&quot;, !.epoch = @ + 1,
+                   !.tickets = @ \cup {&lt;&lt;w, s.epoch + 1&gt;&gt;}]
+Expire ==
+  /\ ~NoFault /\ s.phase = &quot;running&quot;
+  /\ s&#x27; = [s EXCEPT !.phase = &quot;queued&quot;]
+Authority(t) == s.phase = &quot;running&quot; /\ t \in s.tickets /\ t[2] = s.epoch
+Submit(t) ==
+  /\ s.phase = &quot;running&quot; /\ t \in s.tickets
+  /\ (Mode = &quot;stale&quot; \/ Authority(t))
+  /\ s&#x27; = [s EXCEPT !.phase = &quot;review&quot;, !.current = t[2],
+                   !.tickets = @ \ {t}, !.pending = @ \cup {t[2]},
+                   !.stale = @ \/ ~Authority(t)]
+Check(r, ok) ==
+  /\ Active /\ r \in s.pending /\ (ok \/ ~NoFault)
+  /\ s&#x27; = [s EXCEPT !.pending = @ \ {r},
+                   !.passed = IF ok THEN @ \cup {r} ELSE @,
+                   !.rejected = IF ok THEN @ ELSE @ \cup {r}]
+Rework ==
+  /\ ~NoFault /\ s.phase = &quot;review&quot;
+  /\ s&#x27; = [s EXCEPT !.phase = &quot;queued&quot;, !.current = 0]
+Seal ==
+  /\ s.phase = &quot;review&quot;
+  /\ IF Mode = &quot;gate&quot; THEN s.passed # {} ELSE s.current \in s.passed
+  /\ s&#x27; = [s EXCEPT !.phase = &quot;publishing&quot;, !.sealed = s.current]
+GiveUp ==
+  /\ s.phase = &quot;queued&quot; /\ s.epoch = MaxAttempts
+  /\ s&#x27; = [s EXCEPT !.phase = &quot;failed&quot;]
+Send ==
+  /\ s.phase = &quot;publishing&quot; /\ ~s.wire /\ ~s.ack /\ s.sent &lt; MaxSends
+  /\ s&#x27; = [s EXCEPT !.sent = @ + 1, !.wire = TRUE]
+Apply ==
+  /\ s.phase = &quot;publishing&quot; /\ s.wire
+  /\ s&#x27; = [s EXCEPT !.wire = FALSE, !.ack = TRUE, !.seen = TRUE,
+                   !.effects = IF Mode = &quot;dup&quot; \/ ~s.seen THEN @ + 1 ELSE @,
+                   !.effectRev = s.sealed]
+Drop ==
+  /\ ~NoFault /\ s.phase = &quot;publishing&quot; /\ s.wire
+  /\ s&#x27; = [s EXCEPT !.wire = FALSE]
+LoseAck ==
+  /\ ~NoFault /\ s.phase = &quot;publishing&quot; /\ s.ack
+  /\ s&#x27; = [s EXCEPT !.ack = FALSE]
+ObserveAck ==
+  /\ s.phase = &quot;publishing&quot; /\ s.ack
+  /\ s&#x27; = [s EXCEPT !.phase = &quot;done&quot;]
+Exhaust ==
+  /\ s.phase = &quot;publishing&quot; /\ ~s.wire /\ ~s.ack /\ s.sent = MaxSends
+  /\ s&#x27; = [s EXCEPT !.phase = &quot;uncertain&quot;]
+ClaimAny == \E w \in Workers : Claim(w)
+RunResolve == Expire \/ (\E t \in Tickets : Submit(t))
+CheckAny == \E r \in Epochs, ok \in BOOLEAN : Check(r, ok)
+ReviewResolve == Rework \/ Seal
+SendOrFinish == Send \/ Exhaust
+DeliverOrDrop == Apply \/ Drop
+AckOrLose == ObserveAck \/ LoseAck
+Finish == Terminal /\ UNCHANGED vars
+Next == ClaimAny \/ RunResolve \/ CheckAny \/ ReviewResolve \/ GiveUp
+        \/ SendOrFinish \/ DeliverOrDrop \/ AckOrLose \/ Finish
+Spec == Init /\ [][Next]_vars
+FairSpec == Spec /\ WF_vars(ClaimAny) /\ WF_vars(RunResolve)
+                 /\ WF_vars(CheckAny) /\ WF_vars(ReviewResolve)
+                 /\ WF_vars(GiveUp) /\ WF_vars(SendOrFinish)
+                 /\ WF_vars(DeliverOrDrop) /\ WF_vars(AckOrLose)
+TypeOK ==
+  /\ s.phase \in {&quot;queued&quot;, &quot;running&quot;, &quot;review&quot;, &quot;publishing&quot;, &quot;done&quot;, &quot;failed&quot;, &quot;uncertain&quot;}
+  /\ s.epoch \in 0..MaxAttempts /\ s.tickets \subseteq Tickets
+  /\ s.current \in 0..MaxAttempts /\ s.sealed \in 0..MaxAttempts
+  /\ s.pending \subseteq Epochs /\ s.passed \subseteq Epochs /\ s.rejected \subseteq Epochs
+  /\ s.stale \in BOOLEAN /\ s.sent \in 0..MaxSends
+  /\ s.wire \in BOOLEAN /\ s.ack \in BOOLEAN /\ s.seen \in BOOLEAN
+  /\ s.effects \in 0..MaxSends /\ s.effectRev \in 0..MaxAttempts
+NoStale == ~s.stale
+RevisionGate == s.sealed # 0 =&gt; s.sealed \in s.passed /\ s.sealed = s.current
+AtMostOne == s.effects &lt;= 1
+EffectAuthorized == s.effects &gt; 0 =&gt; s.effectRev = s.sealed /\ s.sealed # 0 /\ s.sealed \in s.passed
+AckSound == (s.ack \/ s.phase = &quot;done&quot;) =&gt; s.seen /\ s.effects = 1
+SeenSound == s.seen &lt;=&gt; s.effects &gt; 0
+Structural ==
+  /\ \A t \in s.tickets : t[2] &lt;= s.epoch
+  /\ \A r \in s.pending \cup s.passed \cup s.rejected : r &lt;= s.epoch
+  /\ s.pending \cap s.passed = {} /\ s.pending \cap s.rejected = {}
+  /\ s.passed \cap s.rejected = {}
+  /\ (s.phase \in {&quot;review&quot;, &quot;publishing&quot;, &quot;done&quot;, &quot;uncertain&quot;} =&gt; s.current \in Epochs)
+  /\ (s.phase \in {&quot;queued&quot;, &quot;running&quot;, &quot;failed&quot;} =&gt; s.current = 0)
+  /\ (s.phase \in {&quot;publishing&quot;, &quot;done&quot;, &quot;uncertain&quot;} &lt;=&gt; s.sealed # 0)
+  /\ ~(s.wire /\ s.ack)
+  /\ (s.wire =&gt; s.phase = &quot;publishing&quot;)
+  /\ s.effects &lt;= s.sent
+Safety == NoStale /\ RevisionGate /\ AtMostOne /\ EffectAuthorized /\ AckSound /\ SeenSound /\ Structural
+Progress == &lt;&gt;Terminal
+Success == &lt;&gt;(s.phase = &quot;done&quot;)
+=======================================================================
+</code></pre></details>
+<details class="source"><summary>models/broken-dup.cfg</summary><pre><code>CONSTANTS
+  Workers = {&quot;A&quot;, &quot;B&quot;}
+  MaxAttempts = 3
+  MaxSends = 2
+  Mode = &quot;dup&quot;
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT AtMostOne
+</code></pre></details>
+<details class="source"><summary>models/broken-gate.cfg</summary><pre><code>CONSTANTS
+  Workers = {&quot;A&quot;, &quot;B&quot;}
+  MaxAttempts = 3
+  MaxSends = 2
+  Mode = &quot;gate&quot;
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT RevisionGate
+</code></pre></details>
+<details class="source"><summary>models/broken-stale.cfg</summary><pre><code>CONSTANTS
+  Workers = {&quot;A&quot;, &quot;B&quot;}
+  MaxAttempts = 3
+  MaxSends = 2
+  Mode = &quot;stale&quot;
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT NoStale
+</code></pre></details>
+<details class="source"><summary>models/live.cfg</summary><pre><code>CONSTANTS
+  Workers = {&quot;A&quot;, &quot;B&quot;}
+  MaxAttempts = 3
+  MaxSends = 2
+  Mode = &quot;ok&quot;
+SPECIFICATION FairSpec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details>
+<details class="source"><summary>models/overclaim.cfg</summary><pre><code>CONSTANTS
+  Workers = {&quot;A&quot;, &quot;B&quot;}
+  MaxAttempts = 3
+  MaxSends = 2
+  Mode = &quot;ok&quot;
+SPECIFICATION FairSpec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Success
+</code></pre></details>
+<details class="source"><summary>models/safe.cfg</summary><pre><code>CONSTANTS
+  Workers = {&quot;A&quot;, &quot;B&quot;}
+  MaxAttempts = 3
+  MaxSends = 2
+  Mode = &quot;ok&quot;
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details>
+<details class="source"><summary>models/success.cfg</summary><pre><code>CONSTANTS
+  Workers = {&quot;A&quot;, &quot;B&quot;}
+  MaxAttempts = 3
+  MaxSends = 2
+  Mode = &quot;nofault&quot;
+SPECIFICATION FairSpec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Success
+</code></pre></details>
+<details class="source"><summary>models/unfair.cfg</summary><pre><code>CONSTANTS
+  Workers = {&quot;A&quot;, &quot;B&quot;}
+  MaxAttempts = 3
+  MaxSends = 2
+  Mode = &quot;ok&quot;
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details>
+<details class="source"><summary>check_model.py</summary><pre><code>&quot;&quot;&quot;Independent explicit-state mirror of AgentOrchestration.tla, not a TLA+ interpreter.
+Python 3.10+; standard library only. Check all reachable states, actual deadlocks,
+non-stuttering cycles, and fair stuttering counterexamples for this finite graph.
+&quot;&quot;&quot;
+from dataclasses import dataclass, replace, asdict
+from collections import deque, Counter
+from pathlib import Path
+import argparse, json
+
+<p>@dataclass(frozen=True)
+class State:
+phase: str = 'queued'
+epoch: int = 0
+tickets: frozenset = frozenset()
+current: int = 0
+pending: frozenset = frozenset()
+passed: frozenset = frozenset()
+rejected: frozenset = frozenset()
+stale: bool = False
+sealed: int = 0
+sent: int = 0
+wire: bool = False
+ack: bool = False
+seen: bool = False
+effects: int = 0
+effectRev: int = 0</p>
+<p>TERMINAL = {'done', 'failed', 'uncertain'}
+ACTIVE = {'queued', 'running', 'review'}
+GROUPS = {'ClaimAny','RunResolve','CheckAny','ReviewResolve','GiveUp','SendOrFinish','DeliverOrDrop','AckOrLose'}
+WORKERS = ('A','B')</p>
+<p>def successors(s, mode, a, b):
+def edge(group, label, **kw):
+return group, label, replace(s, **kw)
+nf = mode == 'nofault'
+if s.phase == 'queued':
+if s.epoch &lt; a:
+for w in WORKERS:
+yield edge('ClaimAny', f'Claim({w})', phase='running', epoch=s.epoch+1, tickets=s.tickets|{(w,s.epoch+1)})
+else:
+yield edge('GiveUp','GiveUp',phase='failed')
+if s.phase == 'running':
+if not nf:
+yield edge('RunResolve','Expire',phase='queued')
+for t in sorted(s.tickets):
+auth = t[1] == s.epoch
+if mode == 'stale' or auth:
+yield edge('RunResolve',f'Submit({t[0]},{t[1]})', phase='review',current=t[1],tickets=s.tickets-{t},pending=s.pending|{t[1]},stale=s.stale or not auth)
+if s.phase in ACTIVE:
+for r in sorted(s.pending):
+for ok in ((True,) if nf else (True,False)):
+yield edge('CheckAny',f'Check({r},{ok})',pending=s.pending-{r},passed=s.passed|({r} if ok else set()),rejected=s.rejected|(set() if ok else {r}))
+if s.phase == 'review':
+if not nf:
+yield edge('ReviewResolve','Rework',phase='queued',current=0)
+if (bool(s.passed) if mode=='gate' else s.current in s.passed):
+yield edge('ReviewResolve','Seal',phase='publishing',sealed=s.current)
+if s.phase == 'publishing':
+if not s.wire and not s.ack:
+if s.sent &lt; b:
+yield edge('SendOrFinish','Send',sent=s.sent+1,wire=True)
+else:
+yield edge('SendOrFinish','Exhaust',phase='uncertain')
+if s.wire:
+yield edge('DeliverOrDrop','Apply',wire=False,ack=True,seen=True,effects=s.effects+int(mode=='dup' or not s.seen),effectRev=s.sealed)
+if not nf:
+yield edge('DeliverOrDrop','Drop',wire=False)
+if s.ack:
+yield edge('AckOrLose','ObserveAck',phase='done')
+if not nf:
+yield edge('AckOrLose','LoseAck',ack=False)
+if s.phase in TERMINAL:
+yield 'Finish','Finish',s</p>
+<p>def invariants(s,a,b):
+epochs = set(range(1,a+1))
+typeok = (s.phase in ACTIVE|TERMINAL|{'publishing'} and 0&lt;=s.epoch&lt;=a and
+s.tickets&lt;= {(w,r) for w in WORKERS for r in epochs} and
+0&lt;=s.current&lt;=a and 0&lt;=s.sealed&lt;=a and
+all(x&lt;=epochs for x in (s.pending,s.passed,s.rejected)) and
+all(type(x) is bool for x in (s.stale,s.wire,s.ack,s.seen)) and
+0&lt;=s.sent&lt;=b and 0&lt;=s.effects&lt;=b and 0&lt;=s.effectRev&lt;=a)
+structural = (all(r&lt;=s.epoch for w,r in s.tickets) and
+all(r&lt;=s.epoch for r in s.pending|s.passed|s.rejected) and
+not (s.pending&amp;s.passed or s.pending&amp;s.rejected or s.passed&amp;s.rejected) and
+(s.current in epochs if s.phase in {'review','publishing','done','uncertain'} else s.current==0) and
+((s.phase in {'publishing','done','uncertain'}) == (s.sealed!=0)) and
+not(s.wire and s.ack) and (not s.wire or s.phase=='publishing') and s.effects&lt;=s.sent)
+return {'TypeOK':typeok,'NoStale':not s.stale,
+'RevisionGate':s.sealed==0 or (s.sealed in s.passed and s.sealed==s.current),
+'AtMostOne':s.effects&lt;=1,
+'EffectAuthorized':s.effects==0 or (s.effectRev==s.sealed and s.sealed!=0 and s.sealed in s.passed),
+'AckSound':not(s.ack or s.phase=='done') or (s.seen and s.effects==1),
+'SeenSound':s.seen==(s.effects&gt;0),'Structural':structural}</p>
+<p>def encode(s):
+return {k: sorted(v) if isinstance(v,frozenset) else v for k,v in asdict(s).items()}</p>
+<p>def explore(mode,a,b):
+initial=State(); parent={initial:None}; q=deque([initial]); graph={}; violations={}; deadlocks=[]; count=0
+while q:
+s=q.popleft()
+for key,ok in invariants(s,a,b).items():
+if not ok: violations.setdefault(key,s)
+edges=list(successors(s,mode,a,b)); graph[s]=edges; count+=len(edges)
+if not edges: deadlocks.append(s)
+for group,label,t in edges:
+if t not in parent:
+parent[t]=(s,label); q.append(t)
+# Kahn's algorithm: prove all non-stuttering cycles absent, not just sample traces.
+indegree={s:0 for s in graph}
+for s,edges in graph.items():
+for <em>,</em>,t in edges:
+if s!=t: indegree[t]+=1
+ready=deque(s for s,d in indegree.items() if d==0); visited=0
+while ready:
+s=ready.popleft(); visited+=1
+for <em>,</em>,t in graph[s]:
+if s!=t:
+indegree[t]-=1
+if indegree[t]==0: ready.append(t)
+acyclic=visited==len(graph)
+def trace(s,stutter=False):
+path=[]
+while parent[s] is not None:
+prev,label=parent[s]; path.append({'action':label,'state':encode(s)}); s=prev
+path.append({'action':'Init','state':encode(s)}); path.reverse()
+if stutter: path.append({'action':'STUTTER forever','state':path[-1]['state']})
+return path
+def temporal(fair,target):
+# All targets here are absorbing. With a DAG modulo stuttering, any infinite
+# behavior eventually stutters forever. WF holds there iff no fair group
+# has a non-stuttering enabled transition. Do NOT use this method on a cyclic graph.
+if not acyclic: return {'status':'INCONCLUSIVE: non-stuttering cycle'}
+for s,edges in graph.items():
+enabled={g for g,_,t in edges if t!=s}
+if not target(s) and (not fair or not (enabled&amp;GROUPS)):
+return {'status':'FAIL','trace':trace(s,True),'enabled_fair_groups':sorted(enabled&amp;GROUPS)}
+return {'status':'PASS'}
+return {'states':len(graph),'next_edges_including_finish':count,'deadlocks':len(deadlocks),
+'nonstutter_DAG':acyclic,'phase_counts':dict(Counter(s.phase for s in graph)),
+'violations':{k:trace(s) for k,s in violations.items()},
+'fair_progress':temporal(True,lambda s:s.phase in TERMINAL),
+'unfair_progress':temporal(False,lambda s:s.phase in TERMINAL),
+'fair_success':temporal(True,lambda s:s.phase=='done')}</p>
+<p>CASES={'safe':('ok','Safety',None,True),'live':('ok','Safety','fair_progress',True),
+'broken-stale':('stale','NoStale',None,False),'broken-gate':('gate','RevisionGate',None,False),
+'broken-dup':('dup','AtMostOne',None,False),'unfair':('ok','Safety','unfair_progress',False),
+'success':('nofault','Safety','fair_success',True),'overclaim':('ok','Safety','fair_success',False)}</p>
+<p>def main():
+p=argparse.ArgumentParser(); p.add_argument('--attempts',type=int,default=3); p.add_argument('--sends',type=int,default=2); p.add_argument('--output',default='results/mirror.json'); args=p.parse_args()
+if min(args.attempts,args.sends)&lt;1: p.error('positive bounds required')
+results={mode:explore(mode,args.attempts,args.sends) for mode in ('ok','stale','gate','dup','nofault')}
+rows=[]
+for name,(mode,inv,prop,expect) in CASES.items():
+r=results[mode]; v=r['violations']; safe='TypeOK' not in v and (not v if inv=='Safety' else inv not in v)
+actual=safe and r['deadlocks']==0 and (prop is None or r[prop]['status']=='PASS')
+rows.append(dict(case=name,expected='PASS' if expect else 'FAIL',actual='PASS' if actual else 'FAIL',matches=actual==expect))
+output={'bounds':{'workers':WORKERS,'attempts':args.attempts,'sends':args.sends},'cases':rows,'modes':results}
+path=Path(args.output); path.parent.mkdir(parents=True,exist_ok=True); path.write_text(json.dumps(output,indent=2)+'\n')
+for mode,r in results.items(): print(f&quot;{mode:8} {r['states']:6} states {r['next_edges_including_finish']:6} edges deadlocks={r['deadlocks']} DAG={r['nonstutter_DAG']} violations={','.join(r['violations']) or '-'}&quot;)
+for row in rows: print(row)
+if not all(row['matches'] for row in rows): raise SystemExit(1)
+if <strong>name</strong>=='<strong>main</strong>': main()
+</code></pre></details></p>
+<details class="source"><summary>run_tlc.py</summary><pre><code>&quot;&quot;&quot;Run all TLC configurations, retaining full logs. Python 3.10+ and Java 11+.&quot;&quot;&quot;
+import argparse, subprocess, pathlib, re, json, sys
+ROOT=pathlib.Path(__file__).resolve().parent
+CASES={&#x27;safe&#x27;:None,&#x27;live&#x27;:None,&#x27;broken-stale&#x27;:&#x27;NoStale&#x27;,&#x27;broken-gate&#x27;:&#x27;RevisionGate&#x27;,&#x27;broken-dup&#x27;:&#x27;AtMostOne&#x27;,&#x27;unfair&#x27;:&#x27;temporal&#x27;,&#x27;success&#x27;:None,&#x27;overclaim&#x27;:&#x27;temporal&#x27;}
+p=argparse.ArgumentParser(); p.add_argument(&#x27;jar&#x27;,type=pathlib.Path); p.add_argument(&#x27;--timeout&#x27;,type=int,default=180); a=p.parse_args(); jar=a.jar.resolve()
+if not jar.is_file(): p.error(f&#x27;JAR not found: {jar}&#x27;)
+logs=ROOT/&#x27;results&#x27;/&#x27;tlc&#x27;; logs.mkdir(parents=True,exist_ok=True); rows=[]
+for name,expected in CASES.items():
+    cmd=[&#x27;java&#x27;,&#x27;-cp&#x27;,str(jar),&#x27;tlc2.TLC&#x27;,&#x27;-workers&#x27;,&#x27;1&#x27;,&#x27;-config&#x27;,name+&#x27;.cfg&#x27;,&#x27;-metadir&#x27;,str(logs/(name+&#x27;-states&#x27;)),&#x27;AgentOrchestration.tla&#x27;]
+    try:
+        r=subprocess.run(cmd,cwd=ROOT/&#x27;models&#x27;,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,timeout=a.timeout,errors=&#x27;replace&#x27;); out=r.stdout; rc=r.returncode
+    except subprocess.TimeoutExpired as e:
+        out=(e.stdout or b&#x27;&#x27;); out=out.decode(errors=&#x27;replace&#x27;) if isinstance(out,bytes) else out; rc=None; out+=&#x27;\nTIMEOUT\n&#x27;
+    except OSError as e: out=str(e); rc=None
+    (logs/(name+&#x27;.log&#x27;)).write_text(out,encoding=&#x27;utf-8&#x27;)
+    if rc==0 and &#x27;No error has been found&#x27; in out: actual=&#x27;PASS&#x27;
+    elif expected==&#x27;temporal&#x27; and rc not in (None,0) and re.search(r&#x27;Temporal propert(?:y|ies).*violat|liveness.*violat&#x27;,out,re.I): actual=&#x27;EXPECTED_COUNTEREXAMPLE&#x27;
+    elif expected and expected!=&#x27;temporal&#x27; and rc not in (None,0) and re.search(r&#x27;Invariant\s+&#x27;+re.escape(expected)+r&#x27;\s+is violated&#x27;,out,re.I): actual=&#x27;EXPECTED_COUNTEREXAMPLE&#x27;
+    else: actual=&#x27;UNEXPECTED_OR_UNCLASSIFIED&#x27;
+    wanted=&#x27;PASS&#x27; if expected is None else &#x27;EXPECTED_COUNTEREXAMPLE&#x27;
+    row=dict(case=name,expected=wanted,actual=actual,exit_code=rc,matches=actual==wanted); rows.append(row); print(row,flush=True)
+(logs/&#x27;summary.json&#x27;).write_text(json.dumps(rows,indent=2)+&#x27;\n&#x27;)
+sys.exit(0 if all(r[&#x27;matches&#x27;] for r in rows) else 1)
+</code></pre></details>
+<details class="source"><summary>results/mirror.log</summary><pre><code>ok          870 states   1493 edges deadlocks=0 DAG=True violations=-
+stale      1484 states   2517 edges deadlocks=0 DAG=True violations=NoStale
+gate       1150 states   1893 edges deadlocks=0 DAG=True violations=RevisionGate,EffectAuthorized
+dup         994 states   1648 edges deadlocks=0 DAG=True violations=AtMostOne,AckSound
+nofault       9 states     10 edges deadlocks=0 DAG=True violations=-
+{&#x27;case&#x27;: &#x27;safe&#x27;, &#x27;expected&#x27;: &#x27;PASS&#x27;, &#x27;actual&#x27;: &#x27;PASS&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;live&#x27;, &#x27;expected&#x27;: &#x27;PASS&#x27;, &#x27;actual&#x27;: &#x27;PASS&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;broken-stale&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;broken-gate&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;broken-dup&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;unfair&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;success&#x27;, &#x27;expected&#x27;: &#x27;PASS&#x27;, &#x27;actual&#x27;: &#x27;PASS&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;overclaim&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
+</code></pre></details>
+<details class="source"><summary>results/mirror-expanded.log</summary><pre><code>ok         5306 states   9522 edges deadlocks=0 DAG=True violations=-
+stale     11806 states  20766 edges deadlocks=0 DAG=True violations=NoStale
+gate       8146 states  13640 edges deadlocks=0 DAG=True violations=RevisionGate,EffectAuthorized
+dup        7178 states  12018 edges deadlocks=0 DAG=True violations=AtMostOne,AckSound
+nofault       9 states     10 edges deadlocks=0 DAG=True violations=-
+{&#x27;case&#x27;: &#x27;safe&#x27;, &#x27;expected&#x27;: &#x27;PASS&#x27;, &#x27;actual&#x27;: &#x27;PASS&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;live&#x27;, &#x27;expected&#x27;: &#x27;PASS&#x27;, &#x27;actual&#x27;: &#x27;PASS&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;broken-stale&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;broken-gate&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;broken-dup&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;unfair&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;success&#x27;, &#x27;expected&#x27;: &#x27;PASS&#x27;, &#x27;actual&#x27;: &#x27;PASS&#x27;, &#x27;matches&#x27;: True}
+{&#x27;case&#x27;: &#x27;overclaim&#x27;, &#x27;expected&#x27;: &#x27;FAIL&#x27;, &#x27;actual&#x27;: &#x27;FAIL&#x27;, &#x27;matches&#x27;: True}
+</code></pre></details>
+<details class="source"><summary>results/tlc-status.txt</summary><pre><code>TLC status: NOT RUN (all eight configurations).
+Java: OpenJDK 21.0.12.1, available.
+No tla2tools.jar was found in the filesystem search.
+Direct GitHub download failed: curl (6) Could not resolve host: github.com.
+The alternate URL retrieval/download mechanism also failed for the binary release asset.
+No SANY parsing, TLC state exploration, or TLC counterexample validation occurred.
+Actual verification results in mirror*.json/log are from the independent Python state graph.
+</code></pre></details>
+
+<footer>Standalone lesson · Source and results included in the companion ZIP · No repository modifications</footer></main></body></html>

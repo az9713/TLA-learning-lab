@@ -1,0 +1,2463 @@
+{
+  "bounds": {
+    "workers": [
+      "A",
+      "B"
+    ],
+    "attempts": 3,
+    "sends": 2
+  },
+  "cases": [
+    {
+      "case": "safe",
+      "expected": "PASS",
+      "actual": "PASS",
+      "matches": true
+    },
+    {
+      "case": "live",
+      "expected": "PASS",
+      "actual": "PASS",
+      "matches": true
+    },
+    {
+      "case": "broken-stale",
+      "expected": "FAIL",
+      "actual": "FAIL",
+      "matches": true
+    },
+    {
+      "case": "broken-gate",
+      "expected": "FAIL",
+      "actual": "FAIL",
+      "matches": true
+    },
+    {
+      "case": "broken-dup",
+      "expected": "FAIL",
+      "actual": "FAIL",
+      "matches": true
+    },
+    {
+      "case": "unfair",
+      "expected": "FAIL",
+      "actual": "FAIL",
+      "matches": true
+    },
+    {
+      "case": "success",
+      "expected": "PASS",
+      "actual": "PASS",
+      "matches": true
+    },
+    {
+      "case": "overclaim",
+      "expected": "FAIL",
+      "actual": "FAIL",
+      "matches": true
+    }
+  ],
+  "modes": {
+    "ok": {
+      "states": 870,
+      "next_edges_including_finish": 1493,
+      "deadlocks": 0,
+      "nonstutter_DAG": true,
+      "phase_counts": {
+        "queued": 156,
+        "running": 62,
+        "review": 93,
+        "publishing": 310,
+        "failed": 125,
+        "done": 62,
+        "uncertain": 62
+      },
+      "violations": {},
+      "fair_progress": {
+        "status": "PASS"
+      },
+      "unfair_progress": {
+        "status": "FAIL",
+        "trace": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "STUTTER forever",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ],
+        "enabled_fair_groups": [
+          "ClaimAny"
+        ]
+      },
+      "fair_success": {
+        "status": "FAIL",
+        "trace": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "GiveUp",
+            "state": {
+              "phase": "failed",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "STUTTER forever",
+            "state": {
+              "phase": "failed",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ],
+        "enabled_fair_groups": []
+      }
+    },
+    "stale": {
+      "states": 1484,
+      "next_edges_including_finish": 2517,
+      "deadlocks": 0,
+      "nonstutter_DAG": true,
+      "phase_counts": {
+        "queued": 222,
+        "running": 74,
+        "review": 177,
+        "publishing": 590,
+        "failed": 185,
+        "done": 118,
+        "uncertain": 118
+      },
+      "violations": {
+        "NoStale": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Submit(A,1)",
+            "state": {
+              "phase": "review",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 1,
+              "pending": [
+                1
+              ],
+              "passed": [],
+              "rejected": [],
+              "stale": true,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ]
+      },
+      "fair_progress": {
+        "status": "PASS"
+      },
+      "unfair_progress": {
+        "status": "FAIL",
+        "trace": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "STUTTER forever",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ],
+        "enabled_fair_groups": [
+          "ClaimAny"
+        ]
+      },
+      "fair_success": {
+        "status": "FAIL",
+        "trace": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "GiveUp",
+            "state": {
+              "phase": "failed",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "STUTTER forever",
+            "state": {
+              "phase": "failed",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ],
+        "enabled_fair_groups": []
+      }
+    },
+    "gate": {
+      "states": 1150,
+      "next_edges_including_finish": 1893,
+      "deadlocks": 0,
+      "nonstutter_DAG": true,
+      "phase_counts": {
+        "queued": 156,
+        "running": 62,
+        "review": 93,
+        "publishing": 510,
+        "failed": 125,
+        "done": 102,
+        "uncertain": 102
+      },
+      "violations": {
+        "RevisionGate": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Submit(A,1)",
+            "state": {
+              "phase": "review",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [
+                1
+              ],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Check(1,True)",
+            "state": {
+              "phase": "review",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Rework",
+            "state": {
+              "phase": "queued",
+              "epoch": 1,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Submit(A,2)",
+            "state": {
+              "phase": "review",
+              "epoch": 2,
+              "tickets": [],
+              "current": 2,
+              "pending": [
+                2
+              ],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Seal",
+            "state": {
+              "phase": "publishing",
+              "epoch": 2,
+              "tickets": [],
+              "current": 2,
+              "pending": [
+                2
+              ],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 2,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ],
+        "EffectAuthorized": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Submit(A,1)",
+            "state": {
+              "phase": "review",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [
+                1
+              ],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Check(1,True)",
+            "state": {
+              "phase": "review",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Rework",
+            "state": {
+              "phase": "queued",
+              "epoch": 1,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Submit(A,2)",
+            "state": {
+              "phase": "review",
+              "epoch": 2,
+              "tickets": [],
+              "current": 2,
+              "pending": [
+                2
+              ],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Seal",
+            "state": {
+              "phase": "publishing",
+              "epoch": 2,
+              "tickets": [],
+              "current": 2,
+              "pending": [
+                2
+              ],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 2,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Send",
+            "state": {
+              "phase": "publishing",
+              "epoch": 2,
+              "tickets": [],
+              "current": 2,
+              "pending": [
+                2
+              ],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 2,
+              "sent": 1,
+              "wire": true,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Apply",
+            "state": {
+              "phase": "publishing",
+              "epoch": 2,
+              "tickets": [],
+              "current": 2,
+              "pending": [
+                2
+              ],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 2,
+              "sent": 1,
+              "wire": false,
+              "ack": true,
+              "seen": true,
+              "effects": 1,
+              "effectRev": 2
+            }
+          }
+        ]
+      },
+      "fair_progress": {
+        "status": "PASS"
+      },
+      "unfair_progress": {
+        "status": "FAIL",
+        "trace": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "STUTTER forever",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ],
+        "enabled_fair_groups": [
+          "ClaimAny"
+        ]
+      },
+      "fair_success": {
+        "status": "FAIL",
+        "trace": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "GiveUp",
+            "state": {
+              "phase": "failed",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "STUTTER forever",
+            "state": {
+              "phase": "failed",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ],
+        "enabled_fair_groups": []
+      }
+    },
+    "dup": {
+      "states": 994,
+      "next_edges_including_finish": 1648,
+      "deadlocks": 0,
+      "nonstutter_DAG": true,
+      "phase_counts": {
+        "queued": 156,
+        "running": 62,
+        "review": 93,
+        "publishing": 372,
+        "failed": 125,
+        "done": 93,
+        "uncertain": 93
+      },
+      "violations": {
+        "AtMostOne": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Submit(A,1)",
+            "state": {
+              "phase": "review",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [
+                1
+              ],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Check(1,True)",
+            "state": {
+              "phase": "review",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Seal",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Send",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 1,
+              "wire": true,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Apply",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 1,
+              "wire": false,
+              "ack": true,
+              "seen": true,
+              "effects": 1,
+              "effectRev": 1
+            }
+          },
+          {
+            "action": "LoseAck",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 1,
+              "wire": false,
+              "ack": false,
+              "seen": true,
+              "effects": 1,
+              "effectRev": 1
+            }
+          },
+          {
+            "action": "Send",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 2,
+              "wire": true,
+              "ack": false,
+              "seen": true,
+              "effects": 1,
+              "effectRev": 1
+            }
+          },
+          {
+            "action": "Apply",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 2,
+              "wire": false,
+              "ack": true,
+              "seen": true,
+              "effects": 2,
+              "effectRev": 1
+            }
+          }
+        ],
+        "AckSound": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Submit(A,1)",
+            "state": {
+              "phase": "review",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [
+                1
+              ],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Check(1,True)",
+            "state": {
+              "phase": "review",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Seal",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Send",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 1,
+              "wire": true,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Apply",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 1,
+              "wire": false,
+              "ack": true,
+              "seen": true,
+              "effects": 1,
+              "effectRev": 1
+            }
+          },
+          {
+            "action": "LoseAck",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 1,
+              "wire": false,
+              "ack": false,
+              "seen": true,
+              "effects": 1,
+              "effectRev": 1
+            }
+          },
+          {
+            "action": "Send",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 2,
+              "wire": true,
+              "ack": false,
+              "seen": true,
+              "effects": 1,
+              "effectRev": 1
+            }
+          },
+          {
+            "action": "Apply",
+            "state": {
+              "phase": "publishing",
+              "epoch": 1,
+              "tickets": [],
+              "current": 1,
+              "pending": [],
+              "passed": [
+                1
+              ],
+              "rejected": [],
+              "stale": false,
+              "sealed": 1,
+              "sent": 2,
+              "wire": false,
+              "ack": true,
+              "seen": true,
+              "effects": 2,
+              "effectRev": 1
+            }
+          }
+        ]
+      },
+      "fair_progress": {
+        "status": "PASS"
+      },
+      "unfair_progress": {
+        "status": "FAIL",
+        "trace": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "STUTTER forever",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ],
+        "enabled_fair_groups": [
+          "ClaimAny"
+        ]
+      },
+      "fair_success": {
+        "status": "FAIL",
+        "trace": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 1,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 2,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Claim(A)",
+            "state": {
+              "phase": "running",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "Expire",
+            "state": {
+              "phase": "queued",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "GiveUp",
+            "state": {
+              "phase": "failed",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "STUTTER forever",
+            "state": {
+              "phase": "failed",
+              "epoch": 3,
+              "tickets": [
+                [
+                  "A",
+                  1
+                ],
+                [
+                  "A",
+                  2
+                ],
+                [
+                  "A",
+                  3
+                ]
+              ],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ],
+        "enabled_fair_groups": []
+      }
+    },
+    "nofault": {
+      "states": 9,
+      "next_edges_including_finish": 10,
+      "deadlocks": 0,
+      "nonstutter_DAG": true,
+      "phase_counts": {
+        "queued": 1,
+        "running": 2,
+        "review": 2,
+        "publishing": 3,
+        "done": 1
+      },
+      "violations": {},
+      "fair_progress": {
+        "status": "PASS"
+      },
+      "unfair_progress": {
+        "status": "FAIL",
+        "trace": [
+          {
+            "action": "Init",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          },
+          {
+            "action": "STUTTER forever",
+            "state": {
+              "phase": "queued",
+              "epoch": 0,
+              "tickets": [],
+              "current": 0,
+              "pending": [],
+              "passed": [],
+              "rejected": [],
+              "stale": false,
+              "sealed": 0,
+              "sent": 0,
+              "wire": false,
+              "ack": false,
+              "seen": false,
+              "effects": 0,
+              "effectRev": 0
+            }
+          }
+        ],
+        "enabled_fair_groups": [
+          "ClaimAny"
+        ]
+      },
+      "fair_success": {
+        "status": "PASS"
+      }
+    }
+  }
+}

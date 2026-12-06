@@ -1,0 +1,7 @@
+TLC status: NOT RUN (all eight configurations).
+Java: OpenJDK 21.0.12.1, available.
+No tla2tools.jar was found in the filesystem search.
+Direct GitHub download failed: curl (6) Could not resolve host: github.com.
+The alternate URL retrieval/download mechanism also failed for the binary release asset.
+No SANY parsing, TLC state exploration, or TLC counterexample validation occurred.
+Actual verification results in mirror*.json/log are from the independent Python state graph.

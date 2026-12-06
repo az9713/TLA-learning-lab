@@ -1,0 +1,13 @@
+ok          870 states   1493 edges deadlocks=0 DAG=True violations=-
+stale      1484 states   2517 edges deadlocks=0 DAG=True violations=NoStale
+gate       1150 states   1893 edges deadlocks=0 DAG=True violations=RevisionGate,EffectAuthorized
+dup         994 states   1648 edges deadlocks=0 DAG=True violations=AtMostOne,AckSound
+nofault       9 states     10 edges deadlocks=0 DAG=True violations=-
+{'case': 'safe', 'expected': 'PASS', 'actual': 'PASS', 'matches': True}
+{'case': 'live', 'expected': 'PASS', 'actual': 'PASS', 'matches': True}
+{'case': 'broken-stale', 'expected': 'FAIL', 'actual': 'FAIL', 'matches': True}
+{'case': 'broken-gate', 'expected': 'FAIL', 'actual': 'FAIL', 'matches': True}
+{'case': 'broken-dup', 'expected': 'FAIL', 'actual': 'FAIL', 'matches': True}
+{'case': 'unfair', 'expected': 'FAIL', 'actual': 'FAIL', 'matches': True}
+{'case': 'success', 'expected': 'PASS', 'actual': 'PASS', 'matches': True}
+{'case': 'overclaim', 'expected': 'FAIL', 'actual': 'FAIL', 'matches': True}
