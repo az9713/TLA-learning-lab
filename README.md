@@ -1,6 +1,6 @@
 # TLA+ Learning Lab
 
-Read the [HTML course](https://az9713.github.io/tla-plus-learning-lab/) or open [project-proposal.html](project-proposal.html) locally. GitHub Pages deploys from main at the repository root; index.html opens the guide.
+Read the [HTML course](https://az9713.github.io/TLA-learning-lab/) or open [project-proposal.html](project-proposal.html) locally. The [repository](https://github.com/az9713/TLA-learning-lab) is named TLA-learning-lab; the course title is TLA+ Learning Lab. GitHub Pages deploys from main at the repository root; index.html opens the guide.
 
 The guide has two accessible tabs: Tutorial and Projects (11). Ten foundational lessons introduce TLA+ to mathematically experienced newcomers; [Lesson 11](lesson-11-agent-orchestration/lesson.html) applies the ideas to coding-agent orchestration. It is linked from the course map and is a separate self-contained offline HTML page. Save the whole repository to retain all relative downloads, or both HTML pages for embedded offline reading. With JavaScript disabled, both main-guide sections remain readable.
 
@@ -10,7 +10,7 @@ There are eleven model modules and 38 source configurations. The [HTML verificat
 
 ## Automated checking
 
-[Model-checking CI](https://github.com/az9713/tla-plus-learning-lab/actions/workflows/model-checking.yml) runs on main pushes, pull requests and manual dispatch. It:
+[Model-checking CI](https://github.com/az9713/TLA-learning-lab/actions/workflows/model-checking.yml) runs on main pushes, pull requests and manual dispatch. It:
 
 - Rebuilds both HTML surfaces and rejects uncommitted generated changes.
 - Checks source hashes, local links and exact embedded Python source listings.

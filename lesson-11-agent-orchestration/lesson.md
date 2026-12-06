@@ -8,7 +8,7 @@ A coding agent is an unreliable distributed worker, not the authority that decid
 
 ## 1. Starting point: your existing curriculum
 
-Read-only source: [curriculum.json on main](https://github.com/az9713/tla-plus-learning-lab/blob/main/curriculum.json), Git blob `d3ea11cc1c8915d9a67099d72aa720a3172cd867`. The following mapping comes from the retrieved entries, not from assumptions about the project names.
+Read-only source: [curriculum.json on main](https://github.com/az9713/TLA-learning-lab/blob/main/curriculum.json), Git blob `d3ea11cc1c8915d9a67099d72aa720a3172cd867`. The following mapping comes from the retrieved entries, not from assumptions about the project names.
 
 | Project | Original protocol | Extension in this lesson |
 |---|---|---|

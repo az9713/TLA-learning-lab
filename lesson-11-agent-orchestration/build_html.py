@@ -113,7 +113,7 @@ page = (
     '<!doctype html><html lang="en"><head><meta charset="utf-8">'
     '<meta name="viewport" content="width=device-width, initial-scale=1">'
     '<title>Lesson 11 | Verified coding-agent orchestration</title><style>' + css +
-    '</style></head><body><main><div class="eyebrow">TLA+ learning lab / advanced extension</div>'
+    '</style></head><body><main><div class="eyebrow">TLA+ Learning Lab / advanced extension</div>'
     '<p><a href="../project-proposal.html#lesson-11-agent-orchestration">Back to all eleven projects</a> · '
     '<a href="../verification.html#lesson-11-verification">Course verification report</a></p>'
     '<nav aria-label="Lesson navigation">' + navhtml + '</nav>' + body +
