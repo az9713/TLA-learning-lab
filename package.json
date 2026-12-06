@@ -1,0 +1,15 @@
+{
+  "name": "tla-learning-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:browser": "playwright test",
+    "test:browser:report": "playwright show-report output/playwright/report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

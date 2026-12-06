@@ -61,3 +61,38 @@ jobs:
             ${{ runner.temp }}/model-checks/summary.json
             ${{ runner.temp }}/model-checks/lesson-11-summary.json
             ${{ runner.temp }}/model-checks/mirror-*.json
+  browser-tests:
+    name: Browser navigation (Chromium and Firefox)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install locked browser-test dependencies
+        run: npm ci --ignore-scripts
+      - name: Install Chromium and Firefox for Playwright
+        run: npx playwright install --with-deps chromium firefox
+      - name: Rebuild the exact learning materials under test
+        run: |
+          python -m pip install -r requirements-dev.txt
+          node scripts/build-course.mjs
+          python lesson-11-agent-orchestration/build_html.py
+          git diff --exit-code
+      - name: Test tabs, keyboard navigation and lesson links
+        run: npm run test:browser
+      - name: Retain browser report and failure traces
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-test-evidence
+          path: output/playwright/
+          retention-days: 7
+          if-no-files-found: warn

@@ -4,3 +4,5 @@ states/
 *_TTrace_*.tla
 __pycache__/
 lesson-11-agent-orchestration/results/tlc/
+node_modules/
+output/playwright/

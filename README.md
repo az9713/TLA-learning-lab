@@ -16,7 +16,18 @@ There are eleven model modules and 38 source configurations. The [HTML verificat
 - Checks source hashes, local links and exact embedded Python source listings.
 - Parses all eleven modules with SANY and checks 46 TLC expectations.
 - Reruns the independent Lesson 11 Python mirror at both documented bounds.
+- Runs Playwright navigation tests in Chromium and Firefox against a local server under the same /TLA-learning-lab/ path as Pages. The tests cover both tabs, arrow-key wrapping, Home/End, Tab/Shift+Tab focus, all eleven course-map links, Next links, Lesson 11/report round trips, model downloads, deep links and browser history, and the no-JavaScript reading fallback.
 - Retains logs and JSON summaries as artifacts for seven days.
+
+The browser job runs alongside model checking. It tests the generated HTML without depending on the public Pages deployment or external assets. Browser exceptions and unexpected external requests fail the tests. An HTML report is retained for seven days, with screenshots and traces on failure. Browser coverage is functional navigation testing, not a complete accessibility audit or a pixel-by-pixel visual review.
+
+To reproduce browser checks with Node.js 20+ available:
+
+    npm ci --ignore-scripts
+    npx playwright install chromium firefox
+    npm run test:browser
+
+Rebuild the HTML with the maintenance commands below before checking an edited lesson. Playwright starts and stops the loopback-only test server automatically. Reports go to ignored output/playwright/; open them with npm run test:browser:report. On a fresh Linux machine, use npx playwright install --with-deps chromium firefox to include system libraries. Package and browser versions are locked through package-lock.json and the pinned Playwright version. No globally installed Node packages are required.
 
 The official TLC 1.7.4 release JAR is pinned by SHA-256. Actions are pinned by commit, permissions are read-only, and no secrets are needed. Named invariant violations and configured temporal failures are deliberate negative tests; parser errors, timeouts and unrelated failures do not pass.
 
