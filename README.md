@@ -64,6 +64,24 @@ With existing Java 11+, Python 3.10+ and the official tools JAR, reproduce all T
 
 This runner downloads and installs nothing. --java selects an existing runtime. The older scripts/check-models.ps1 remains available for the thirty foundational experiments.
 
+## Grok Build lesson correctness review
+
+In addition to the recorded TLC evidence above, a Grok Build Project review checked whether the lesson material is correct as teaching content: specs presented as correct must parse and model-check for the properties the lesson claims, and exercises, solutions, and prose must match the specs. Style nits were skipped unless they made the material wrong. Findings are in [grok-build-verification/](grok-build-verification/):
+
+- [lessons-01-09.md](grok-build-verification/lessons-01-09.md) — foundational lessons 1–9
+- [lessons-10-18.md](grok-build-verification/lessons-10-18.md) — lesson 10 through the advanced sequence
+
+### How the review was done
+
+1. Obtain the official TLA+ tools 1.7.4 `tla2tools.jar` and verify its SHA-256 (`936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`).
+2. Parse each module in scope with SANY.
+3. Run TLC with one worker on every configuration the lesson publishes, expecting repaired safety and fair progress to pass, and each deliberate defect or unfair liveness case to fail on the named invariant or temporal property.
+4. For Lessons 11–18, also check the documented second bound (Lesson 11: 3 attempts / 2 sends and 4 / 3; Lessons 12–18: both `Limit` values in `extension-curriculum.json`).
+5. Read each lesson’s prose, exercises, and worked answers against the `.tla` module and configs; record wrong formulas, broken modules, impossible exercises, incorrect answers, and contradictions.
+6. Compare fresh TLC distinct-state counts with the published verification tables where those exist.
+
+These markdown reports are independent of CI’s machine-checked pass/fail ledger. CI still owns reproducible SANY/TLC expectation checking; the Grok Build reports add a human-readable audit of narrative and exercise correctness.
+
 ## Maintenance
 
 curriculum.json contains foundational lesson text, models and configurations; theory.json contains their formal arguments. advanced-lessons.json integrates all eight advanced modules and their evidence. extension-curriculum.json indexes Lessons 12–18; each lessons/ directory holds its authoritative model, configurations, Markdown authoring source, verification record and generated reader-facing HTML. Reader-facing documentation is HTML.
