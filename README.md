@@ -8,6 +8,33 @@ The theoretical treatment includes state/action semantics, least-fixed-point rea
 
 There are eighteen model modules and 66 source configurations. The [HTML verification report](verification.html) covers thirty foundational TLC experiments and sixteen Lesson 11 experiments and 56 further advanced experiments, each advanced module at two bounds: 102 experiments altogether. Exact hashes and provenance are in verification-results.json, lesson-11-agent-orchestration/results/tlc.json, and lessons/*/verification.json.
 
+## Read all 18 lessons on GitHub Pages
+
+[Open the course map](https://az9713.github.io/TLA-learning-lab/project-proposal.html#course-map), or go directly to a lesson below. Lessons 1–10 are complete sections of the main guide; their links select the Projects tab and scroll to the lesson. Lessons 11–18 each have a separate HTML page. All eighteen are published on GitHub Pages, and the HTML remains readable offline.
+
+<!-- LESSON_LINKS_START -->
+| Lesson | Read on GitHub Pages |
+| --- | --- |
+| 1 | [Bounded counter](https://az9713.github.io/TLA-learning-lab/project-proposal.html#lesson-01-counter) |
+| 2 | [One traffic light](https://az9713.github.io/TLA-learning-lab/project-proposal.html#lesson-02-traffic) |
+| 3 | [A lockable door](https://az9713.github.io/TLA-learning-lab/project-proposal.html#lesson-03-door) |
+| 4 | [A one-item vending machine](https://az9713.github.io/TLA-learning-lab/project-proposal.html#lesson-04-vending) |
+| 5 | [The last seat](https://az9713.github.io/TLA-learning-lab/project-proposal.html#lesson-05-seat) |
+| 6 | [A tiny FIFO queue](https://az9713.github.io/TLA-learning-lab/project-proposal.html#lesson-06-fifo) |
+| 7 | [Two toy wallets](https://az9713.github.io/TLA-learning-lab/project-proposal.html#lesson-07-wallets) |
+| 8 | [Two people, one shared tool](https://az9713.github.io/TLA-learning-lab/project-proposal.html#lesson-08-mutex) |
+| 9 | [Two-worker render queue with one retry](https://az9713.github.io/TLA-learning-lab/project-proposal.html#lesson-09-retry) |
+| 10 | [A message and a lost acknowledgement](https://az9713.github.io/TLA-learning-lab/project-proposal.html#lesson-10-message) |
+| 11 | [Verified coding-agent orchestration](https://az9713.github.io/TLA-learning-lab/lesson-11-agent-orchestration/lesson.html) |
+| 12 | [Crash recovery and durable deduplication](https://az9713.github.io/TLA-learning-lab/lessons/12-crash-recovery/lesson.html) |
+| 13 | [Dependency graphs and stale downstream work](https://az9713.github.io/TLA-learning-lab/lessons/13-dependency-graphs/lesson.html) |
+| 14 | [Merge races and compare-and-swap](https://az9713.github.io/TLA-learning-lab/lessons/14-merge-races/lesson.html) |
+| 15 | [Verification quorums and intersecting evidence](https://az9713.github.io/TLA-learning-lab/lessons/15-verification-quorums/lesson.html) |
+| 16 | [Resource scheduling, capacity and starvation](https://az9713.github.io/TLA-learning-lab/lessons/16-resource-scheduling/lesson.html) |
+| 17 | [Adaptive orchestration and policy epochs](https://az9713.github.io/TLA-learning-lab/lessons/17-adaptive-policies/lesson.html) |
+| 18 | [Refinement from staged writes to an abstract counter](https://az9713.github.io/TLA-learning-lab/lessons/18-refinement/lesson.html) |
+<!-- LESSON_LINKS_END -->
+
 ## Automated checking
 
 [Model-checking CI](https://github.com/az9713/TLA-learning-lab/actions/workflows/model-checking.yml) runs on main pushes, pull requests and manual dispatch. It:

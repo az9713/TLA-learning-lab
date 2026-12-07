@@ -65,3 +65,22 @@ for(const id of ['tutorial-panel','projects-panel']){
  assert(!/\bhidden\b/.test(tag),'no-JavaScript reading surface hidden');
 }
 console.log(JSON.stringify({foundationalLessons:10,advancedLessons:8,totalLessons:18,formalDerivations:10,proofExercises:10,coreWorkedAnswers:40,modelModules:18,configurations:66,verifiedExperiments:102,allSourceHashesMatch:true,localLinks:'valid',externalAssets:0,embeddedJavaScript:'syntax valid',noJavaScriptSections:'visible'},null,2));
+
+const readme=read('README.md');
+const lessonLinksBlock=readme.match(/<!-- LESSON_LINKS_START -->([\s\S]*?)<!-- LESSON_LINKS_END -->/)?.[1];
+assert(lessonLinksBlock,'README lesson directory is missing');
+const expectedLessonLinks=[
+ ...lessons.map((l,i)=>({n:i+1,title:l.title,url:'project-proposal.html#lesson-'+l.id})),
+ ...advanced.map(l=>({n:Number(l.id.slice(0,2)),title:l.title,url:l.url}))
+];
+const publishedLessonLinks=[...lessonLinksBlock.matchAll(/\| (\d+) \| \[([^\]]+)\]\((https:\/\/az9713\.github\.io\/TLA-learning-lab\/[^)]+)\) \|/g)];
+assert.equal(publishedLessonLinks.length,18,'README must surface all eighteen Pages lessons');
+for(const [i,l] of expectedLessonLinks.entries()){
+ const row=publishedLessonLinks[i];
+ assert.equal(Number(row[1]),l.n,'README lesson order');
+ assert.equal(row[2],l.title,'README lesson title');
+ assert.equal(row[3],'https://az9713.github.io/TLA-learning-lab/'+l.url,'README published lesson URL');
+ const [file,anchor]=l.url.split('#');
+ const target=read(file);
+ if(anchor)assert(target.includes('id="'+anchor+'"'),'README target anchor missing');
+}

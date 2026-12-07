@@ -207,3 +207,32 @@ test('advanced Next links traverse Lessons 11–18 and return to the map', async
   await expect(page).toHaveURL(/project-proposal\.html#course-map$/);
   await expectSelected(page, 'Projects (18)');
 });
+
+const readme = readFileSync(new URL('../../README.md', import.meta.url), 'utf8');
+const lessonLinksBlock = readme.match(/<!-- LESSON_LINKS_START -->([\s\S]*?)<!-- LESSON_LINKS_END -->/)?.[1];
+if (!lessonLinksBlock) throw new Error('README lesson links are missing');
+const publishedLessonLinks = [...lessonLinksBlock.matchAll(/\| (\d+) \| \[([^\]]+)\]\((https:\/\/az9713\.github\.io\/TLA-learning-lab\/[^)]+)\) \|/g)]
+  .map(([, number, title, url]) => ({number: Number(number), title, url}));
+if (publishedLessonLinks.length !== 18 || publishedLessonLinks.some((lesson, i) => lesson.number !== i + 1)) {
+  throw new Error('README must link all eighteen lessons in order');
+}
+
+for (const lesson of publishedLessonLinks) {
+  test('README Pages link opens complete Lesson ' + lesson.number, async ({page}) => {
+    // Exercise the exact published path and fragment under the local Pages-equivalent server.
+    const target = new URL(lesson.url);
+    const response = await page.goto(target.pathname + target.hash);
+    expect(response.status()).toBe(200);
+    if (lesson.number <= 10) {
+      await expectSelected(page, 'Projects (18)');
+      const article = page.locator(target.hash);
+      await expect(article.getByRole('heading', {level: 3})).toContainText(lesson.title);
+      await expect(article.getByRole('heading', {level: 3})).toBeInViewport();
+      await expect(article.locator('summary').filter({hasText: /^Worked answer$/})).toHaveCount(4);
+    } else {
+      await expect(page.getByRole('heading', {level: 1})).toContainText('Lesson ' + lesson.number);
+      await expect(page.getByRole('heading', {level: 1})).toContainText(lesson.title);
+      await expect(page.locator('details').filter({has: page.locator('summary')})).not.toHaveCount(0);
+    }
+  });
+}
