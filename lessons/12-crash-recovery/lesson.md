@@ -35,7 +35,7 @@ The finite bounds Limit = 1 and 2 constrain crash opportunities, not retry ident
 We want Spec ⇒ □(effects ≤ 1). A useful inductive predicate for corrected mode is:
 
 ~~~
-J ≜ TypeOK ∧ (seen ⇔ effects = 1)
+J ≜ TypeOK ∧ (effects = IF seen THEN 1 ELSE 0)
 ~~~
 
 Initialization has seen = FALSE and effects = 0, so J holds. For preservation:
@@ -46,7 +46,7 @@ Initialization has seen = FALSE and effects = 0, so J holds. For preservation:
 * Recover and Finish preserve both fields.
 * Stuttering changes nothing.
 
-Thus Init ⇒ J and J ∧ [Next]_vars ⇒ J′. TypeOK and the equivalence in J imply effects ∈ {0,1}, hence Safety. This is a hand-worked proof argument for every positive finite Limit under the atomic-storage assumptions, not a proof-assistant result.
+Thus Init ⇒ J and J ∧ [Next]_vars ⇒ J′. Because seen is Boolean, the equation in J forces effects ∈ {0,1}, hence Safety. The weaker equivalence seen ⇔ effects = 1 would also admit seen = FALSE with effects = 2 and would not imply Safety. This is a hand-worked proof argument for every positive finite Limit under the atomic-storage assumptions, not a proof-assistant result.
 
 Safety alone is too weak as an induction hypothesis: it admits an unreachable state with seen = FALSE and effects = 1. Apply from that state would create a second effect. The strengthening excludes precisely that misleading combination.
 
@@ -88,7 +88,7 @@ Give a state satisfying TypeOK and Safety from which the correct Apply can break
 
 <details><summary>Worked answer</summary>
 
-Take up = TRUE, phase = send, crashes = 0, effects = 1 and seen = FALSE. Cache can be either Boolean. Apply increments to two. The state is unreachable in the repaired model because it violates seen ⇔ effects = 1. Reachability and inductiveness are different obligations.
+Take up = TRUE, phase = send, crashes = 0, effects = 1 and seen = FALSE. Cache can be either Boolean. Apply increments to two. The state is unreachable in the repaired model because it violates effects = IF seen THEN 1 ELSE 0. Reachability and inductiveness are different obligations.
 
 </details>
 
