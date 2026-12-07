@@ -1,0 +1,256 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lesson 13 | Dependency graphs and stale downstream work | TLA+ Learning Lab</title><style>html{color-scheme:dark;scroll-behavior:smooth}*{box-sizing:border-box}body{margin:0;background:#10141b;color:#ecf0f6;font:17px/1.7 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:35px 25px 70px}a{color:#8fe4c3}a:focus-visible,summary:focus-visible{outline:3px solid #ffd18a;outline-offset:4px}h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.15}h2{border-top:1px solid #344154;padding-top:30px;margin-top:45px;scroll-margin-top:20px}h3{color:#bfe6ff}nav{display:flex;gap:14px;flex-wrap:wrap;margin:22px 0}.note,details{border:1px solid #344154;background:#19212d;border-radius:10px;padding:18px;margin:18px 0}summary{cursor:pointer;color:#8fe4c3;font-weight:bold}pre{overflow:auto;white-space:pre;padding:18px;background:#0c1017;border:1px solid #344154;border-radius:8px;font:14px/1.6 Consolas,monospace}pre code{white-space:pre}code{color:#bfe6ff}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{border:1px solid #344154;padding:10px;text-align:left;vertical-align:top}th{background:#19212d}.small,footer{color:#b6c2d4;font-size:.88rem}li{margin:8px 0}footer{border-top:1px solid #344154;margin-top:40px;padding-top:20px}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{body{background:white;color:black}pre,details,th{background:white;color:black}code,a,h3{color:#123}nav{display:none}}</style></head><body><main><div class="small">TLA+ Learning Lab · Advanced course</div><nav aria-label="Course navigation"><a href="../../project-proposal.html#lesson-13-dependency-graphs">Back to all eighteen projects</a><a href="../../verification.html#lesson-13-verification">Course verification report</a><a href="../12-crash-recovery/lesson.html">Previous lesson</a><a href="../14-merge-races/lesson.html">Next lesson</a></nav><nav aria-label="Lesson contents"><a href="#section-1">1. Step zero: label every artifact by its input revision</a><a href="#section-2">2. Boundary and state design</a><a href="#section-3">3. Dependency closure as mathematics</a><a href="#section-4">4. Safety and an inductive provenance invariant</a><a href="#section-5">5. Progress despite revisions</a><a href="#section-6">6. Laboratory</a><a href="#section-7">7. Exercises with worked answers</a><a href="#section-8">8. Implementation mapping and finish line</a></nav><h1>Lesson 13 · Dependency graphs and stale downstream work</h1>
+<p><strong>Prerequisites:</strong> Lessons 11–12. <strong>Time:</strong> 3–4 hours. <strong>Objective:</strong> preserve provenance through a dependency chain when the source changes during a build.</p>
+<h2 id="section-1">1. Step zero: label every artifact by its input revision</h2>
+<p>Draw A → B → C. A is a source revision, B an intermediate artifact, and C a package. Write revision 1 at A, build B with label 1, then change A to revision 2.</p>
+<p>Correct invalidation erases B and C. The deliberate defect erases C but leaves B. Build C from that surviving B, and publish C. The hand witness is:</p>
+<pre><code>(revision, builtB, builtC, published)
+(1,0,0,0) →BuildB (1,1,0,0) →Revise (2,1,0,0)
+          →BuildC (2,1,1,0) →Publish (2,1,1,1)
+</code></pre>
+<p>Publication of revision 1 while revision 2 is authoritative violates the requirement. Zero denotes “not built,” not an actual source revision.</p>
+<h2 id="section-2">2. Boundary and state design</h2>
+<p>The model contains a fixed three-node acyclic graph. revision ranges from 1 to Limit; builtB, builtC and published range from 0 to Limit. A nonzero artifact label records its upstream source identity. This abstraction assumes deterministic provenance tagging; it does not claim that equal labels imply semantically correct output.</p>
+<p>Revise changes the upstream revision. BuildB snapshots revision. BuildC snapshots builtB. Publish accepts builtC. Each transition is atomic. No further source changes occur after publication; published is the terminal boundary for this job.</p>
+<p>Real systems may keep old artifacts instead of deleting them. In that design, zero corresponds to removing the artifact from the set eligible for this job, not erasing its bytes. A content-addressed old artifact can remain available for audit without remaining authorized for publication.</p>
+<h2 id="section-3">3. Dependency closure as mathematics</h2>
+<p>For a general directed graph G = (V,E), an edge u → v means v depends on u. Define descendants of a changed node u by positive reachability:</p>
+<pre><code>Desc(u) = {v : ∃k ≥ 1 and a directed path of k edges from u to v}
+</code></pre>
+<p>A change at u must invalidate every eligible derived artifact in Desc(u), unless a separately justified reuse rule proves compatibility. In this chain Desc(A) = {B,C}. Invalidating only the immediate final package misses the stale intermediate.</p>
+<p>The supplied TLA+ module specializes that principle to a chain so that state and provenance remain easy to inspect. It is not a checker for arbitrary dynamically changing graphs.</p>
+<h2 id="section-4">4. Safety and an inductive provenance invariant</h2>
+<p>Safety is published = 0 ∨ published = revision. For corrected mode strengthen it to:</p>
+<pre><code>J ≜ TypeOK
+  ∧ (builtB = 0 ∨ builtB = revision)
+  ∧ (builtC = 0 ∨ builtC = revision)
+  ∧ (published = 0 ∨ published = revision)
+</code></pre>
+<p>Init establishes J because all artifact slots are empty. Revise is allowed only before publication and clears both dependent slots while advancing revision. BuildB stores the current revision. BuildC requires a nonempty B and stores its label, which equals revision by J. Publish requires C and stores its label, also equal to revision. Terminal stuttering preserves every conjunct.</p>
+<p>Therefore Init ⇒ J, J ∧ [Next]_vars ⇒ J′, and J ⇒ Safety. In the broken branch, Revise fails preservation of the B conjunct. The eventual publication failure has an earlier logical cause: stale provenance is admitted at the invalidation step.</p>
+<p>Safety alone does not constrain B or C. A preservation argument using only the final publication property would leave exactly the facts needed to justify BuildC and Publish unavailable.</p>
+<h2 id="section-5">5. Progress despite revisions</h2>
+<p>Progress is eventual published &gt; 0. FairSpec uses weak fairness of Next. For reachable repaired states before publication, consider the lexicographic rank:</p>
+<pre><code>R = (Limit − revision,
+     3 − 1[builtB &gt; 0] − 1[builtC &gt; 0] − 1[published &gt; 0])
+</code></pre>
+<p>Revise decreases the first component and can reset the second. Each build or publication decreases the second while keeping revision fixed. Some non-stuttering action is enabled until publication. The rank is well-founded, and weak fairness prevents waiting forever.</p>
+<p>This is a finite-revision job. A source edited forever need not produce a published package. For a continuously running service, formulate a conditional property such as “after the source eventually stabilizes, a corresponding package is eventually published,” and justify the scheduling assumptions separately.</p>
+<h2 id="section-6">6. Laboratory</h2>
+<p>Use Limit = 2 and 3. The former is enough for one invalidating edit; the latter permits an additional edit and more interleavings. Run repaired safety, deliberate defect, fair progress and unfair progress. The unfair counterexample can remain at the initial state forever even though every safety predicate is true.</p>
+<p>Compare the first broken B label with the first failing published label. They need not occur at the same step. A counterexample identifies the violated requirement; diagnosis follows the provenance backward to the transition that admitted the bad evidence.</p>
+<h2 id="section-7">7. Exercises with worked answers</h2>
+<h3>Exercise 1 · Add one more dependent node</h3>
+<p>Extend A → B → C to A → B → C → D. Which invariant and action change?</p>
+<details><summary>Hint and worked answer</summary>
+
+<p>Add a D slot with zero meaning absent, a BuildD action that snapshots C, and a J conjunct saying D is absent or matches revision. Revise must clear B, C and D. Publish now reads D. Add D to every frame condition, including terminal stuttering. Increase the second rank component from three to four.</p>
+</details>
+
+<h3>Exercise 2 · Reuse without invalidation</h3>
+<p>Can B be retained if only an irrelevant comment in A changes?</p>
+<details><summary>Worked answer</summary>
+
+<p>Possibly, but revision equality no longer expresses the reuse contract. Define a semantic-input digest or equivalence relation and prove the build depends only on that equivalence class. A human assertion that the edit is irrelevant is not a preservation argument. Cache keys must include every relevant input, including toolchain and policy where appropriate.</p>
+</details>
+
+<h3>Exercise 3 · Publish while source changes</h3>
+<p>Remove the guard prohibiting Revise after publication. Why does the current Safety fail even if the original publication was legitimate?</p>
+<details><summary>Worked answer</summary>
+
+<p>published denotes an immutable historical result, while revision becomes a newer current input. Comparing all historical results to the newest input is the wrong requirement. Store the revision authorized at each publication and require correctness at the publication event, or model a mutable current-result pointer that is explicitly invalidated. Requirements must distinguish history from present eligibility.</p>
+</details>
+
+<h3>Exercise 4 · Generalize the graph</h3>
+<p>Propose the data structure and invariant for a finite DAG.</p>
+<details><summary>Worked answer</summary>
+
+<p>Use a finite Nodes set, a dependency relation, and an artifact function recording status plus input revision/digest witnesses for each node. Require every eligible artifact's recorded dependency witnesses to match the currently eligible dependencies. Invalidate the transitive dependent closure atomically or prevent publication while invalidation is incomplete. Prove acyclicity or use a ranking/topological argument for construction; neither arbitrary cycles nor dynamic graph edits are covered by this lesson's proof.</p>
+</details>
+
+<h2 id="section-8">8. Implementation mapping and finish line</h2>
+<p>Use immutable artifacts, explicit dependency digests, and a transaction that ties “read dependencies” to “accept artifact.” Worktree paths and task names are insufficient identities. A build finishing after its dependency changed should retain its bytes for audit but fail the conditional acceptance update.</p>
+<p>Finish with a labeled paper trace, four reproducible experiments at both bounds, an inductive proof for every action, and a proposed finite-DAG extension with a clear invalidation boundary. Lesson 14 asks what happens when two otherwise valid results race to update one shared target.</p>
+<section id="model-laboratory"><h2>Reproduce the finite experiments</h2><p>Use an existing Java 11+ runtime and the official tools JAR. Run these commands from this lesson directory, replacing TLA_TOOLS_JAR with its path. No installation is needed for the paper exercises.</p><pre><code>java -cp &quot;TLA_TOOLS_JAR&quot; tla2sany.SANY DependencyGraph.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config safe.cfg DependencyGraph.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config broken.cfg DependencyGraph.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config liveness.cfg DependencyGraph.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config unfair.cfg DependencyGraph.tla</code></pre><p>safe.cfg selects the repair and checks TypeOK and Safety. broken.cfg selects the defect and must violate Safety while remaining type-correct. liveness.cfg uses FairSpec and checks Progress; unfair.cfg checks the same property under Spec and must return a temporal counterexample. Constants remain fixed within each behavior. Default files set Limit = 2; for the expanded instance, copy a configuration and set Limit = 3.</p><p>To rerun all seven lessons at both bounds from the repository root, use the existing checker. It downloads nothing and writes logs to the chosen output folder.</p><pre><code>python scripts/check-extensions.py --jar PATH_TO/tla2tools.jar --output PATH_TO/check-results</code></pre><h3>Actual recorded SANY and TLC evidence</h3><p>SANY parsing and semantic analysis passed. All eight expected TLC outcomes matched for these exact source hashes. Recorded at 2026-12-07T02:07:44.040723+00:00; TLC 2.19 (official TLA+ tools release 1.7.4), one worker. Deadlock checking enabled; no state constraints or symmetry reduction.</p><div class="table-wrap"><table><thead><tr><th>Limit</th><th>Configuration</th><th>Observed outcome</th><th>Distinct states</th></tr></thead><tbody><tr><td>2</td><td>safe</td><td>Completed without errors</td><td>8</td></tr><tr><td>2</td><td>broken</td><td>Expected invariant violation: Safety</td><td>11</td></tr><tr><td>2</td><td>liveness</td><td>Completed without errors</td><td>8</td></tr><tr><td>2</td><td>unfair</td><td>Expected temporal violation: Progress</td><td>8</td></tr><tr><td>3</td><td>safe</td><td>Completed without errors</td><td>12</td></tr><tr><td>3</td><td>broken</td><td>Expected invariant violation: Safety</td><td>18</td></tr><tr><td>3</td><td>liveness</td><td>Completed without errors</td><td>12</td></tr><tr><td>3</td><td>unfair</td><td>Expected temporal violation: Progress</td><td>12</td></tr></tbody></table></div><p class="small">Negative runs stop at a counterexample; their counts are not exhaustive full-graph sizes. These finite instances do not prove arbitrary bounds, real storage semantics, or an implementation refinement. The mathematical derivations above are hand-worked; no proof-assistant validation is claimed. Raw logs are retained in CI artifacts.</p><p>Checker JAR SHA-256: <code>936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88</code>. <a href="verification.json">Machine-readable evidence and exact source hashes</a>.</p></section><section id="source-appendix"><h2>Complete source appendix</h2><p>These are the authoritative source bytes, escaped after Markdown rendering to preserve indentation. Download the whole repository for all relative links, or save this self-contained page for offline reading.</p><details class="source" data-source="DependencyGraph.tla"><summary>DependencyGraph.tla</summary><p><a href="DependencyGraph.tla" download>Download source</a></p><pre><code>---- MODULE DependencyGraph ----
+EXTENDS Naturals
+CONSTANTS Broken, Limit
+ASSUME Broken \in BOOLEAN /\ Limit \in Nat /\ Limit &gt;= 2
+VARIABLES revision, builtB, builtC, published
+vars == &lt;&lt;revision, builtB, builtC, published&gt;&gt;
+Init == /\ revision = 1 /\ builtB = 0 /\ builtC = 0 /\ published = 0
+Revise == /\ published = 0 /\ revision &lt; Limit
+          /\ revision&#x27; = revision + 1
+          /\ builtB&#x27; = IF Broken THEN builtB ELSE 0
+          /\ builtC&#x27; = 0 /\ UNCHANGED published
+BuildB == /\ published = 0 /\ builtB = 0 /\ builtB&#x27; = revision
+          /\ UNCHANGED &lt;&lt;revision, builtC, published&gt;&gt;
+BuildC == /\ published = 0 /\ builtB &gt; 0 /\ builtC = 0 /\ builtC&#x27; = builtB
+          /\ UNCHANGED &lt;&lt;revision, builtB, published&gt;&gt;
+Publish == /\ published = 0 /\ builtC &gt; 0 /\ published&#x27; = builtC
+           /\ UNCHANGED &lt;&lt;revision, builtB, builtC&gt;&gt;
+Done == published &gt; 0
+Next == Revise \/ BuildB \/ BuildC \/ Publish \/ (Done /\ UNCHANGED vars)
+Spec == Init /\ [][Next]_vars
+FairSpec == Spec /\ WF_vars(Next)
+TypeOK == /\ revision \in 1..Limit /\ builtB \in 0..Limit
+          /\ builtC \in 0..Limit /\ published \in 0..Limit
+Safety == published = 0 \/ published = revision
+Progress == &lt;&gt;Done
+====
+</code></pre></details><details class="source" data-source="broken.cfg"><summary>broken.cfg</summary><p><a href="broken.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = TRUE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details><details class="source" data-source="liveness.cfg"><summary>liveness.cfg</summary><p><a href="liveness.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION FairSpec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details><details class="source" data-source="safe.cfg"><summary>safe.cfg</summary><p><a href="safe.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details><details class="source" data-source="unfair.cfg"><summary>unfair.cfg</summary><p><a href="unfair.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details><details class="source" data-source="verification.json"><summary>verification.json</summary><p><a href="verification.json" download>Download source</a></p><pre><code>{
+  &quot;lesson&quot;: &quot;13-dependency-graphs&quot;,
+  &quot;checkedAtUtc&quot;: &quot;2026-12-07T02:07:44.040723+00:00&quot;,
+  &quot;checker&quot;: &quot;TLC 2.19 (official TLA+ tools release 1.7.4)&quot;,
+  &quot;jarSha256&quot;: &quot;936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88&quot;,
+  &quot;workers&quot;: 1,
+  &quot;modelSha256&quot;: &quot;63408DF1874F37CBCE0C998A8E9093F44E854E24C4AC58E1E73F4652A694D5D4&quot;,
+  &quot;suites&quot;: [
+    {
+      &quot;bounds&quot;: {
+        &quot;Limit&quot;: 2
+      },
+      &quot;parser&quot;: {
+        &quot;passed&quot;: true,
+        &quot;exitCode&quot;: 0,
+        &quot;modelSha256&quot;: &quot;63408DF1874F37CBCE0C998A8E9093F44E854E24C4AC58E1E73F4652A694D5D4&quot;,
+        &quot;outcome&quot;: &quot;Parsed and semantically analyzed&quot;
+      },
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;12&quot;,
+          &quot;distinct&quot;: &quot;8&quot;,
+          &quot;modelSha256&quot;: &quot;63408DF1874F37CBCE0C998A8E9093F44E854E24C4AC58E1E73F4652A694D5D4&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;Safety&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: Safety&quot;,
+          &quot;generated&quot;: &quot;12&quot;,
+          &quot;distinct&quot;: &quot;11&quot;,
+          &quot;modelSha256&quot;: &quot;63408DF1874F37CBCE0C998A8E9093F44E854E24C4AC58E1E73F4652A694D5D4&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;,
+          &quot;case&quot;: &quot;broken&quot;,
+          &quot;configSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;12&quot;,
+          &quot;distinct&quot;: &quot;8&quot;,
+          &quot;modelSha256&quot;: &quot;63408DF1874F37CBCE0C998A8E9093F44E854E24C4AC58E1E73F4652A694D5D4&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;,
+          &quot;case&quot;: &quot;liveness&quot;,
+          &quot;configSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;12&quot;,
+          &quot;distinct&quot;: &quot;8&quot;,
+          &quot;modelSha256&quot;: &quot;63408DF1874F37CBCE0C998A8E9093F44E854E24C4AC58E1E73F4652A694D5D4&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;
+        }
+      ]
+    },
+    {
+      &quot;bounds&quot;: {
+        &quot;Limit&quot;: 3
+      },
+      &quot;parser&quot;: null,
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;19&quot;,
+          &quot;distinct&quot;: &quot;12&quot;,
+          &quot;modelSha256&quot;: &quot;63408DF1874F37CBCE0C998A8E9093F44E854E24C4AC58E1E73F4652A694D5D4&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;8F45311397CA77BAFBCF548358899D0F87C751716A187E00D1EBD90D42A85288&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;Safety&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: Safety&quot;,
+          &quot;generated&quot;: &quot;21&quot;,
+          &quot;distinct&quot;: &quot;18&quot;,
+          &quot;modelSha256&quot;: &quot;63408DF1874F37CBCE0C998A8E9093F44E854E24C4AC58E1E73F4652A694D5D4&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;AF097116A6382C39FC1FAA604AC62DEDB5CA14C1D6A63C6B2C7BCC838A368EC4&quot;,
+          &quot;case&quot;: &quot;broken&quot;,
+          &quot;configSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;19&quot;,
+          &quot;distinct&quot;: &quot;12&quot;,
+          &quot;modelSha256&quot;: &quot;63408DF1874F37CBCE0C998A8E9093F44E854E24C4AC58E1E73F4652A694D5D4&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;9771F9F1E61F3AC56F576834098E85469C20AC0A8EFD55EB4EF3342B331A5354&quot;,
+          &quot;case&quot;: &quot;liveness&quot;,
+          &quot;configSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;19&quot;,
+          &quot;distinct&quot;: &quot;12&quot;,
+          &quot;modelSha256&quot;: &quot;63408DF1874F37CBCE0C998A8E9093F44E854E24C4AC58E1E73F4652A694D5D4&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;EE2817CAC217AAB5545D52310FFB8DC888F3360681BE9E94B943DCD99B44642A&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;
+        }
+      ]
+    }
+  ]
+}
+</code></pre></details></section><section id="official-resources"><h2>Official resources and further study</h2><ul><li><a href="https://lamport.azurewebsites.net/tla/book.html">Specifying Systems</a>: behaviors and invariants; chapter 8 for fairness, chapter 10 for composition, and chapter 14 for TLC.</li><li><a href="https://lamport.azurewebsites.net/tla/safety-liveness.pdf">Safety, Liveness, and Fairness</a>: mathematical definitions and their scope.</li><li><a href="https://github.com/tlaplus/tlaplus/blob/master/USE.md">Official TLA+ CLI instructions</a>: SANY and TLC.</li></ul></section><nav aria-label="Course navigation"><a href="../../project-proposal.html#lesson-13-dependency-graphs">Back to all eighteen projects</a><a href="../../verification.html#lesson-13-verification">Course verification report</a><a href="../12-crash-recovery/lesson.html">Previous lesson</a><a href="../14-merge-races/lesson.html">Next lesson</a></nav><footer>Finite checking, hand-worked proofs, and implementation claims have separate scopes. This page has no scripts, external assets or progress tracking.</footer></main></body></html>

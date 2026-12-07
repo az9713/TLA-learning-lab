@@ -1,0 +1,260 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lesson 18 | Refinement from staged writes to an abstract counter | TLA+ Learning Lab</title><style>html{color-scheme:dark;scroll-behavior:smooth}*{box-sizing:border-box}body{margin:0;background:#10141b;color:#ecf0f6;font:17px/1.7 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:35px 25px 70px}a{color:#8fe4c3}a:focus-visible,summary:focus-visible{outline:3px solid #ffd18a;outline-offset:4px}h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.15}h2{border-top:1px solid #344154;padding-top:30px;margin-top:45px;scroll-margin-top:20px}h3{color:#bfe6ff}nav{display:flex;gap:14px;flex-wrap:wrap;margin:22px 0}.note,details{border:1px solid #344154;background:#19212d;border-radius:10px;padding:18px;margin:18px 0}summary{cursor:pointer;color:#8fe4c3;font-weight:bold}pre{overflow:auto;white-space:pre;padding:18px;background:#0c1017;border:1px solid #344154;border-radius:8px;font:14px/1.6 Consolas,monospace}pre code{white-space:pre}code{color:#bfe6ff}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{border:1px solid #344154;padding:10px;text-align:left;vertical-align:top}th{background:#19212d}.small,footer{color:#b6c2d4;font-size:.88rem}li{margin:8px 0}footer{border-top:1px solid #344154;margin-top:40px;padding-top:20px}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{body{background:white;color:black}pre,details,th{background:white;color:black}code,a,h3{color:#123}nav{display:none}}</style></head><body><main><div class="small">TLA+ Learning Lab · Advanced course</div><nav aria-label="Course navigation"><a href="../../project-proposal.html#lesson-18-refinement">Back to all eighteen projects</a><a href="../../verification.html#lesson-18-verification">Course verification report</a><a href="../17-adaptive-policies/lesson.html">Previous lesson</a><a href="../../project-proposal.html#course-map">Completed course: return to the map</a></nav><nav aria-label="Lesson contents"><a href="#section-1">1. Step zero: hide a preparation step</a><a href="#section-2">2. Specifications are sets of behaviors</a><a href="#section-3">3. Concrete variables and the observation boundary</a><a href="#section-4">4. Prove forward simulation</a><a href="#section-5">5. Why a capacity invariant is insufficient</a><a href="#section-6">6. Liveness is an additional obligation</a><a href="#section-7">7. Laboratory</a><a href="#section-8">8. Exercises with worked answers</a><a href="#section-9">9. Capstone and finish line</a></nav><h1>Lesson 18 · Refinement from staged writes to an abstract counter</h1>
+<p><strong>Prerequisites:</strong> Lesson 01 and Lessons 11–17. <strong>Time:</strong> 4–5 hours. <strong>Objective:</strong> prove that a more detailed transition system implements an abstract behavior contract, including hidden steps and explicit progress assumptions.</p>
+<h2 id="section-1">1. Step zero: hide a preparation step</h2>
+<p>Return to the bounded counter with Limit = 2. Its visible cycle is 0 → 1 → 2 → 0. A concrete writer first prepares a value in a buffer, then publishes it.</p>
+<p>Write this concrete execution:</p>
+<pre><code>(committed, buffer, phase)
+(0,0,idle) →Prepare (0,1,prepared) →Publish (1,1,idle)
+</code></pre>
+<p>Now erase buffer and phase. The visible execution is 0 → 0 → 1: Prepare is a stuttering step under that observation. It should not be rejected merely because the implementation performs an extra internal operation.</p>
+<p>For the deliberate defect, Prepare stores Limit when committed = 0. With Limit = 2 the visible sequence becomes 0 → 0 → 2. All values are within capacity, but the implementation skipped an abstract increment.</p>
+<h2 id="section-2">2. Specifications are sets of behaviors</h2>
+<p>Let ΣA be abstract states and ΣC concrete states. A refinement map f : ΣC → ΣA explains how concrete state is observed. Here f(c) = c.committed.</p>
+<p>Define abstract transitions for positive M:</p>
+<pre><code>InitA(n) ≜ n = 0
+NextA(n,m) ≜ (n &lt; M ∧ m = n+1) ∨ (n = M ∧ m = 0)
+SpecA ≜ InitA ∧ □[NextA]_n
+</code></pre>
+<p>Safety refinement requires f applied pointwise to every concrete behavior admitted by SpecC to yield a behavior admitted by SpecA:</p>
+<pre><code>f(Beh(SpecC)) ⊆ Beh(SpecA)
+</code></pre>
+<p>The brackets permit unchanged visible state. Refinement is not equality of source code, state spaces, execution speed or internal action names.</p>
+<h2 id="section-3">3. Concrete variables and the observation boundary</h2>
+<p>committed is the externally visible counter. buffer is a prepared value. phase is idle or prepared. previous is a ghost monitor storing the committed value immediately before the most recent Publish; it is not required as real implementation storage.</p>
+<p>Prepare changes buffer and phase while preserving committed and previous. Publish atomically transfers buffer to committed, records the old committed value in previous, and returns to idle. The correct Successor operator increments below Limit and resets at Limit.</p>
+<p>There are no concurrent writers, aborts, crashes or partial writes. An actual deployment must justify the atomic Publish and initialization assumptions. Lessons 12 and 14 provide the ingredients needed to extend the model to durability and concurrency.</p>
+<h2 id="section-4">4. Prove forward simulation</h2>
+<p>For every concrete initial state, committed = 0, so InitA(f(c)) holds. The action obligation is:</p>
+<pre><code>J(c) ∧ NextC(c,d) ⇒ [NextA](f(c),f(d))
+</code></pre>
+<p>Use J containing TypeOK, the monitor Safety predicate, and:</p>
+<pre><code>phase = prepared ⇒ buffer = Successor(committed)
+</code></pre>
+<p>Prepare preserves the visible value, so it maps to abstract stuttering and establishes the buffer relation. Publish starts in prepared phase; J makes the buffered value exactly Successor(committed), so it maps to a genuine abstract increment or reset. Concrete stuttering maps to abstract stuttering. Both actions preserve the type bounds and the monitor relation.</p>
+<p>Together the initial and action obligations prove safety refinement for the corrected model under the stated assumptions. They are universal hand-worked obligations, not a TLAPS-checked proof.</p>
+<p>The monitor Safety is AbstractPair(previous,committed), allowing equality, an increment or a reset. It records the last visible publication pair. TLC checks this finite monitor invariant. That check is useful evidence for the simulation argument; it is not being presented as an independently machine-checked, parameterized refinement theorem.</p>
+<h2 id="section-5">5. Why a capacity invariant is insufficient</h2>
+<p>The broken Prepare stores M directly when committed = 0. For M ≥ 2, Publish can make 0 → M. TypeOK still holds because M belongs to 0..M. Capacity also holds. But AbstractPair(0,M) is false, so the monitor reveals behavior disallowed by the abstract contract.</p>
+<p>This is a stronger requirement than “the counter never overflows.” Refinement transfers every abstract safety property only after the behavioral inclusion is established; checking one convenient abstract invariant alone cannot establish that inclusion.</p>
+<p>A ghost variable helps monitor history, but it must be updated faithfully. A broken monitor that changes previous to the new value would make every publication appear to stutter and could hide the defect. The simulation proof must refer to actual concrete action relations, not merely trust the monitor.</p>
+<h2 id="section-6">6. Liveness is an additional obligation</h2>
+<p>Progress is □◇(committed = Limit): capacity is reached infinitely often, not merely once. Correct FairSpec adds weak fairness of Prepare and Publish.</p>
+<p>In idle phase, Prepare remains enabled until it occurs. In prepared phase, Publish remains enabled until it occurs. Thus every publication eventually follows preparation. The visible sequence repeatedly advances through the finite counter cycle, reaching Limit in every cycle. Applying that argument after every behavior position establishes recurrence.</p>
+<p>To refine an abstract contract with weakly fair increments, show that a continuously enabled abstract increment eventually corresponds to a concrete Publish, despite the hidden Prepare step. Safety simulation alone does not prove this. Concrete fairness and environmental assumptions must support the abstract progress requirement.</p>
+<p>unfair.cfg allows the initial state to stutter forever; capacity is then never reached. No overflowing state is needed for this temporal failure.</p>
+<h2 id="section-7">7. Laboratory</h2>
+<p>Check Limit = 2 and 3. In the broken run, verify that both old and new committed values remain natural and within capacity. Identify the skipped transition using previous. In repaired liveness, inspect that the checked property is recurrence, not just eventual first arrival.</p>
+<p>Prepare is a real concrete state change but an abstract stutter. Distinguish these two observations when interpreting TLC's Next steps and fairness assumptions.</p>
+<h2 id="section-8">8. Exercises with worked answers</h2>
+<h3>Exercise 1 · Choose a bad observation map</h3>
+<p>Why does f(c) = buffer not implement the intended committed-value interface?</p>
+<details><summary>Worked answer</summary>
+
+<p>It exposes tentative values before publication and gives an observer information the intended interface does not provide. A map is part of the implementation contract, not an arbitrary function chosen solely to make a theorem easy. Identify which reads or outputs the real client can observe.</p>
+</details>
+
+<h3>Exercise 2 · Add Abort</h3>
+<p>Allow prepared → idle without publication. Does weak fairness of Publish still imply progress?</p>
+<details><summary>Worked answer</summary>
+
+<p>Not necessarily. Prepare and Abort can alternate forever. Publish is enabled repeatedly but never continuously, so weak fairness need not force it. Strong fairness of Publish could exclude that behavior if justified, or bound the abort budget and supply a rank. The supplied proof relies on preparation remaining pending until publication.</p>
+</details>
+
+<h3>Exercise 3 · Remove the ghost monitor</h3>
+<p>Can the simulation proof still be stated without previous?</p>
+<details><summary>Worked answer</summary>
+
+<p>Yes. Its action obligation compares f(c) and f(d) directly. previous exists to turn the last publication pair into a state predicate convenient for finite TLC checking. Removing the monitor does not remove the mathematical relation between consecutive concrete states, but it changes how the checker is asked to find a violation.</p>
+</details>
+
+<h3>Exercise 4 · Refine a durable publication protocol</h3>
+<p>Outline the map from a real coordinator to Lesson 11's state and list the proof obligations.</p>
+<details><summary>Worked answer</summary>
+
+<p>Map authoritative lease rows to epoch/worker authority, immutable artifact digests to revisions, attestations to revision-policy evidence, durable intent/outbox rows to sealed publication, and receiver records to deduplicated effects. Establish initial correspondence and show each concrete transaction maps to an abstract step or stutter. Expand any abstract action spanning non-atomic storage systems. Add compatible failure and fairness assumptions for progress; tests alone do not establish this universal refinement.</p>
+</details>
+
+<h2 id="section-9">9. Capstone and finish line</h2>
+<p>Implement a small isolated coordinator with a fake receiver and fault injection. Produce traces for stale workers, superseded evidence, lost acknowledgements, crashes and conditional-update races. Define the map before interpreting those traces as refinement evidence.</p>
+<p>Finish when you can discharge InitA and every concrete action case, distinguish concrete from abstract stuttering, reproduce the type-correct 0 → Limit defect, and explain the extra liveness obligation. The completed course now connects elementary transition systems to durable, concurrent and adaptable orchestration, while keeping finite checking, hand proofs and implementation validation distinct.</p>
+<section id="model-laboratory"><h2>Reproduce the finite experiments</h2><p>Use an existing Java 11+ runtime and the official tools JAR. Run these commands from this lesson directory, replacing TLA_TOOLS_JAR with its path. No installation is needed for the paper exercises.</p><pre><code>java -cp &quot;TLA_TOOLS_JAR&quot; tla2sany.SANY StagedCounter.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config safe.cfg StagedCounter.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config broken.cfg StagedCounter.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config liveness.cfg StagedCounter.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config unfair.cfg StagedCounter.tla</code></pre><p>safe.cfg selects the repair and checks TypeOK and Safety. broken.cfg selects the defect and must violate Safety while remaining type-correct. liveness.cfg uses FairSpec and checks Progress; unfair.cfg checks the same property under Spec and must return a temporal counterexample. Constants remain fixed within each behavior. Default files set Limit = 2; for the expanded instance, copy a configuration and set Limit = 3.</p><p>To rerun all seven lessons at both bounds from the repository root, use the existing checker. It downloads nothing and writes logs to the chosen output folder.</p><pre><code>python scripts/check-extensions.py --jar PATH_TO/tla2tools.jar --output PATH_TO/check-results</code></pre><h3>Actual recorded SANY and TLC evidence</h3><p>SANY parsing and semantic analysis passed. All eight expected TLC outcomes matched for these exact source hashes. Recorded at 2026-12-07T02:08:55.944770+00:00; TLC 2.19 (official TLA+ tools release 1.7.4), one worker. Deadlock checking enabled; no state constraints or symmetry reduction.</p><div class="table-wrap"><table><thead><tr><th>Limit</th><th>Configuration</th><th>Observed outcome</th><th>Distinct states</th></tr></thead><tbody><tr><td>2</td><td>safe</td><td>Completed without errors</td><td>8</td></tr><tr><td>2</td><td>broken</td><td>Expected invariant violation: Safety</td><td>3</td></tr><tr><td>2</td><td>liveness</td><td>Completed without errors</td><td>8</td></tr><tr><td>2</td><td>unfair</td><td>Expected temporal violation: Progress</td><td>8</td></tr><tr><td>3</td><td>safe</td><td>Completed without errors</td><td>10</td></tr><tr><td>3</td><td>broken</td><td>Expected invariant violation: Safety</td><td>3</td></tr><tr><td>3</td><td>liveness</td><td>Completed without errors</td><td>10</td></tr><tr><td>3</td><td>unfair</td><td>Expected temporal violation: Progress</td><td>10</td></tr></tbody></table></div><p class="small">Negative runs stop at a counterexample; their counts are not exhaustive full-graph sizes. These finite instances do not prove arbitrary bounds, real storage semantics, or an implementation refinement. The mathematical derivations above are hand-worked; no proof-assistant validation is claimed. Raw logs are retained in CI artifacts.</p><p>Checker JAR SHA-256: <code>936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88</code>. <a href="verification.json">Machine-readable evidence and exact source hashes</a>.</p></section><section id="source-appendix"><h2>Complete source appendix</h2><p>These are the authoritative source bytes, escaped after Markdown rendering to preserve indentation. Download the whole repository for all relative links, or save this self-contained page for offline reading.</p><details class="source" data-source="StagedCounter.tla"><summary>StagedCounter.tla</summary><p><a href="StagedCounter.tla" download>Download source</a></p><pre><code>---- MODULE StagedCounter ----
+EXTENDS Naturals
+CONSTANTS Broken, Limit
+ASSUME Broken \in BOOLEAN /\ Limit \in Nat /\ Limit &gt;= 2
+VARIABLES committed, buffer, phase, previous
+vars == &lt;&lt;committed, buffer, phase, previous&gt;&gt;
+Successor(n) == IF n &lt; Limit THEN n + 1 ELSE 0
+Init == /\ committed = 0 /\ buffer = 0 /\ previous = 0 /\ phase = &quot;idle&quot;
+Prepare == /\ phase = &quot;idle&quot; /\ phase&#x27; = &quot;prepared&quot;
+           /\ buffer&#x27; = IF Broken THEN (IF committed = 0 THEN Limit ELSE 0)
+                        ELSE Successor(committed)
+           /\ UNCHANGED &lt;&lt;committed, previous&gt;&gt;
+Publish == /\ phase = &quot;prepared&quot; /\ committed&#x27; = buffer /\ previous&#x27; = committed
+           /\ phase&#x27; = &quot;idle&quot; /\ UNCHANGED buffer
+Next == Prepare \/ Publish
+Spec == Init /\ [][Next]_vars
+FairSpec == Spec /\ WF_vars(Prepare) /\ WF_vars(Publish)
+TypeOK == /\ committed \in 0..Limit /\ buffer \in 0..Limit
+          /\ previous \in 0..Limit /\ phase \in {&quot;idle&quot;, &quot;prepared&quot;}
+AbstractPair(a,b) == (b = a) \/ (a &lt; Limit /\ b = a+1) \/ (a = Limit /\ b = 0)
+Safety == AbstractPair(previous, committed)
+Progress == []&lt;&gt;(committed = Limit)
+====
+</code></pre></details><details class="source" data-source="broken.cfg"><summary>broken.cfg</summary><p><a href="broken.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = TRUE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details><details class="source" data-source="liveness.cfg"><summary>liveness.cfg</summary><p><a href="liveness.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION FairSpec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details><details class="source" data-source="safe.cfg"><summary>safe.cfg</summary><p><a href="safe.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details><details class="source" data-source="unfair.cfg"><summary>unfair.cfg</summary><p><a href="unfair.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details><details class="source" data-source="verification.json"><summary>verification.json</summary><p><a href="verification.json" download>Download source</a></p><pre><code>{
+  &quot;lesson&quot;: &quot;18-refinement&quot;,
+  &quot;checkedAtUtc&quot;: &quot;2026-12-07T02:08:55.944770+00:00&quot;,
+  &quot;checker&quot;: &quot;TLC 2.19 (official TLA+ tools release 1.7.4)&quot;,
+  &quot;jarSha256&quot;: &quot;936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88&quot;,
+  &quot;workers&quot;: 1,
+  &quot;modelSha256&quot;: &quot;17C70A67CDF5682E33F7F3697A42330A3ABB522A4A13393384458543C2A97068&quot;,
+  &quot;suites&quot;: [
+    {
+      &quot;bounds&quot;: {
+        &quot;Limit&quot;: 2
+      },
+      &quot;parser&quot;: {
+        &quot;passed&quot;: true,
+        &quot;exitCode&quot;: 0,
+        &quot;modelSha256&quot;: &quot;17C70A67CDF5682E33F7F3697A42330A3ABB522A4A13393384458543C2A97068&quot;,
+        &quot;outcome&quot;: &quot;Parsed and semantically analyzed&quot;
+      },
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;9&quot;,
+          &quot;distinct&quot;: &quot;8&quot;,
+          &quot;modelSha256&quot;: &quot;17C70A67CDF5682E33F7F3697A42330A3ABB522A4A13393384458543C2A97068&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;Safety&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: Safety&quot;,
+          &quot;generated&quot;: &quot;3&quot;,
+          &quot;distinct&quot;: &quot;3&quot;,
+          &quot;modelSha256&quot;: &quot;17C70A67CDF5682E33F7F3697A42330A3ABB522A4A13393384458543C2A97068&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;,
+          &quot;case&quot;: &quot;broken&quot;,
+          &quot;configSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;9&quot;,
+          &quot;distinct&quot;: &quot;8&quot;,
+          &quot;modelSha256&quot;: &quot;17C70A67CDF5682E33F7F3697A42330A3ABB522A4A13393384458543C2A97068&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;,
+          &quot;case&quot;: &quot;liveness&quot;,
+          &quot;configSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;9&quot;,
+          &quot;distinct&quot;: &quot;8&quot;,
+          &quot;modelSha256&quot;: &quot;17C70A67CDF5682E33F7F3697A42330A3ABB522A4A13393384458543C2A97068&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;
+        }
+      ]
+    },
+    {
+      &quot;bounds&quot;: {
+        &quot;Limit&quot;: 3
+      },
+      &quot;parser&quot;: null,
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;11&quot;,
+          &quot;distinct&quot;: &quot;10&quot;,
+          &quot;modelSha256&quot;: &quot;17C70A67CDF5682E33F7F3697A42330A3ABB522A4A13393384458543C2A97068&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;8F45311397CA77BAFBCF548358899D0F87C751716A187E00D1EBD90D42A85288&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;Safety&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: Safety&quot;,
+          &quot;generated&quot;: &quot;3&quot;,
+          &quot;distinct&quot;: &quot;3&quot;,
+          &quot;modelSha256&quot;: &quot;17C70A67CDF5682E33F7F3697A42330A3ABB522A4A13393384458543C2A97068&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;AF097116A6382C39FC1FAA604AC62DEDB5CA14C1D6A63C6B2C7BCC838A368EC4&quot;,
+          &quot;case&quot;: &quot;broken&quot;,
+          &quot;configSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;11&quot;,
+          &quot;distinct&quot;: &quot;10&quot;,
+          &quot;modelSha256&quot;: &quot;17C70A67CDF5682E33F7F3697A42330A3ABB522A4A13393384458543C2A97068&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;9771F9F1E61F3AC56F576834098E85469C20AC0A8EFD55EB4EF3342B331A5354&quot;,
+          &quot;case&quot;: &quot;liveness&quot;,
+          &quot;configSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;11&quot;,
+          &quot;distinct&quot;: &quot;10&quot;,
+          &quot;modelSha256&quot;: &quot;17C70A67CDF5682E33F7F3697A42330A3ABB522A4A13393384458543C2A97068&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;EE2817CAC217AAB5545D52310FFB8DC888F3360681BE9E94B943DCD99B44642A&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;
+        }
+      ]
+    }
+  ]
+}
+</code></pre></details></section><section id="official-resources"><h2>Official resources and further study</h2><ul><li><a href="https://lamport.azurewebsites.net/tla/book.html">Specifying Systems</a>: behaviors and invariants; chapter 8 for fairness, chapter 10 for composition, and chapter 14 for TLC.</li><li><a href="https://lamport.azurewebsites.net/tla/safety-liveness.pdf">Safety, Liveness, and Fairness</a>: mathematical definitions and their scope.</li><li><a href="https://github.com/tlaplus/tlaplus/blob/master/USE.md">Official TLA+ CLI instructions</a>: SANY and TLC.</li></ul></section><nav aria-label="Course navigation"><a href="../../project-proposal.html#lesson-18-refinement">Back to all eighteen projects</a><a href="../../verification.html#lesson-18-verification">Course verification report</a><a href="../17-adaptive-policies/lesson.html">Previous lesson</a><a href="../../project-proposal.html#course-map">Completed course: return to the map</a></nav><footer>Finite checking, hand-worked proofs, and implementation claims have separate scopes. This page has no scripts, external assets or progress tracking.</footer></main></body></html>

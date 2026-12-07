@@ -116,5 +116,47 @@ class ExpectedOutcomeTests(unittest.TestCase):
                     runner.validate_config("live", bad)
 
 
+
+class ExtensionLessonTests(unittest.TestCase):
+    def test_all_seven_lessons_have_exact_embedded_sources_and_working_links(self):
+        import json
+        import re
+        metadata = json.loads((ROOT / "extension-curriculum.json").read_text(encoding="utf-8"))["lessons"]
+        self.assertEqual(len(metadata), 7)
+        class Document(SourceListings):
+            def __init__(self):
+                super().__init__()
+                self.ids = []
+                self.answers = 0
+            def handle_starttag(self, tag, attrs):
+                super().handle_starttag(tag, attrs)
+                values = dict(attrs)
+                if "id" in values:
+                    self.ids.append(values["id"])
+                if tag == "details" and "data-source" not in values:
+                    self.answers += 1
+        for lesson in metadata:
+            with self.subTest(lesson=lesson["id"]):
+                folder = ROOT / "lessons" / lesson["id"]
+                page = (folder / "lesson.html").read_text(encoding="utf-8")
+                document = Document()
+                document.feed(page)
+                self.assertEqual(document.answers, 4)
+                self.assertEqual(len(document.ids), len(set(document.ids)))
+                self.assertEqual(len(document.sources), 6)
+                for relative, embedded in document.sources.items():
+                    self.assertEqual(embedded, (folder / relative).read_text(encoding="utf-8"))
+                for href in document.links:
+                    if href.startswith(("https:", "http:")):
+                        continue
+                    file_part, _, anchor = href.partition("#")
+                    target = (folder / file_part).resolve() if file_part else folder / "lesson.html"
+                    self.assertTrue(target.is_file(), href)
+                    if anchor:
+                        other = Document()
+                        other.feed(target.read_text(encoding="utf-8"))
+                        self.assertIn(anchor, other.ids, href)
+                self.assertFalse(re.search(r'<(?:img|iframe)\b|<script\b[^>]*\bsrc=|<link\b[^>]*\bhref=', page, re.I))
+
 if __name__ == "__main__":
     unittest.main()

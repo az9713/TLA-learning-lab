@@ -1,0 +1,88 @@
+{
+  "lessons": [
+    {
+      "n": 12,
+      "id": "12-crash-recovery",
+      "title": "Crash recovery and durable deduplication",
+      "name": "CrashRecovery",
+      "bounds": [
+        1,
+        2
+      ],
+      "summary": "Separate durable receiver state from a volatile cache, then replay a request after a crash without repeating its effect.",
+      "requires": "Lesson 11; sets, actions, invariants and weak fairness."
+    },
+    {
+      "n": 13,
+      "id": "13-dependency-graphs",
+      "title": "Dependency graphs and stale downstream work",
+      "name": "DependencyGraph",
+      "bounds": [
+        2,
+        3
+      ],
+      "summary": "Model a three-node build chain and invalidate dependent artifacts when the upstream revision changes.",
+      "requires": "Lessons 11–12; functions, snapshots and induction."
+    },
+    {
+      "n": 14,
+      "id": "14-merge-races",
+      "title": "Merge races and compare-and-swap",
+      "name": "MergeRace",
+      "bounds": [
+        2,
+        3
+      ],
+      "summary": "Let concurrent writers publish snapshots of one target; use compare-and-swap and refresh to preserve every accepted update.",
+      "requires": "Lessons 11–13; sequences, function updates and atomicity."
+    },
+    {
+      "n": 15,
+      "id": "15-verification-quorums",
+      "title": "Verification quorums and intersecting evidence",
+      "name": "VerificationQuorum",
+      "bounds": [
+        3,
+        5
+      ],
+      "summary": "Derive why two majorities intersect, and identify the non-equivocation assumption that makes a certificate unique.",
+      "requires": "Lessons 11 and 14; cardinality, functions and pigeonhole arguments."
+    },
+    {
+      "n": 16,
+      "id": "16-resource-scheduling",
+      "title": "Resource scheduling, capacity and starvation",
+      "name": "ResourceScheduler",
+      "bounds": [
+        2,
+        3
+      ],
+      "summary": "Prove a capacity-one scheduler safe, and separate one-shot completion from starvation freedom for recurring clients.",
+      "requires": "Lessons 08, 14–15; finite sets, rankings and fairness."
+    },
+    {
+      "n": 17,
+      "id": "17-adaptive-policies",
+      "title": "Adaptive orchestration and policy epochs",
+      "name": "AdaptivePolicy",
+      "bounds": [
+        2,
+        3
+      ],
+      "summary": "Change the verification policy while a job is in flight without accepting attestations from an older policy epoch.",
+      "requires": "Lessons 11, 13 and 15; relations, quantifiers and immutable evidence."
+    },
+    {
+      "n": 18,
+      "id": "18-refinement",
+      "title": "Refinement from staged writes to an abstract counter",
+      "name": "StagedCounter",
+      "bounds": [
+        2,
+        3
+      ],
+      "summary": "Map a two-phase implementation to an abstract counter, distinguishing hidden preparation from an observable commit.",
+      "requires": "Lessons 01, 11–17; action relations, temporal implication and refinement maps."
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lesson 12 | Crash recovery and durable deduplication | TLA+ Learning Lab</title><style>html{color-scheme:dark;scroll-behavior:smooth}*{box-sizing:border-box}body{margin:0;background:#10141b;color:#ecf0f6;font:17px/1.7 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:35px 25px 70px}a{color:#8fe4c3}a:focus-visible,summary:focus-visible{outline:3px solid #ffd18a;outline-offset:4px}h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.15}h2{border-top:1px solid #344154;padding-top:30px;margin-top:45px;scroll-margin-top:20px}h3{color:#bfe6ff}nav{display:flex;gap:14px;flex-wrap:wrap;margin:22px 0}.note,details{border:1px solid #344154;background:#19212d;border-radius:10px;padding:18px;margin:18px 0}summary{cursor:pointer;color:#8fe4c3;font-weight:bold}pre{overflow:auto;white-space:pre;padding:18px;background:#0c1017;border:1px solid #344154;border-radius:8px;font:14px/1.6 Consolas,monospace}pre code{white-space:pre}code{color:#bfe6ff}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{border:1px solid #344154;padding:10px;text-align:left;vertical-align:top}th{background:#19212d}.small,footer{color:#b6c2d4;font-size:.88rem}li{margin:8px 0}footer{border-top:1px solid #344154;margin-top:40px;padding-top:20px}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{body{background:white;color:black}pre,details,th{background:white;color:black}code,a,h3{color:#123}nav{display:none}}</style></head><body><main><div class="small">TLA+ Learning Lab · Advanced course</div><nav aria-label="Course navigation"><a href="../../project-proposal.html#lesson-12-crash-recovery">Back to all eighteen projects</a><a href="../../verification.html#lesson-12-verification">Course verification report</a><a href="../../lesson-11-agent-orchestration/lesson.html">Previous lesson</a><a href="../13-dependency-graphs/lesson.html">Next lesson</a></nav><nav aria-label="Lesson contents"><a href="#section-1">1. Step zero: replay a crash on paper</a><a href="#section-2">2. Scope, state and atomicity</a><a href="#section-3">3. Translate the protocol into actions</a><a href="#section-4">4. State the theorem and strengthen the induction hypothesis</a><a href="#section-5">5. Prove progress under an explicit crash assumption</a><a href="#section-6">6. Experiments and interpretation</a><a href="#section-7">7. Exercises with worked answers</a><a href="#section-8">8. Implementation mapping and finish line</a></nav><h1>Lesson 12 · Crash recovery and durable deduplication</h1>
+<p><strong>Prerequisites:</strong> Lesson 11. <strong>Time:</strong> 3–4 hours. <strong>Objective:</strong> decide which state must survive a receiver crash, and prove that retrying one logical request cannot repeat its effect.</p>
+<h2 id="section-1">1. Step zero: replay a crash on paper</h2>
+<p>No installation is needed. Draw two boxes, <strong>durable storage</strong> and <strong>process memory</strong>. Put seen and effects in the first; put cache and up in the second. The publication intent is fixed throughout this model.</p>
+<ol>
+<li>Start with seen = FALSE, cache = FALSE, effects = 0, phase = send.</li>
+<li>Apply the request: seen = TRUE, cache = TRUE, effects = 1, phase = receipt.</li>
+<li>Crash before the sender finishes: retain seen and effects, erase cache, mark the process down and the request sendable again.</li>
+<li>Recover and deliver the same request again.</li>
+<li>Compute effects using the durable seen flag, then repeat using only cache. Explain why these two computations differ.</li>
+</ol>
+<p>The hand-constructed bug witness is Apply → Crash → Recover → Apply. It ends at effects = 2 with the volatile-cache rule. It is an explanatory witness; TLC can choose an equivalent trace.</p>
+<h2 id="section-2">2. Scope, state and atomicity</h2>
+<p>There is one logical intent, one receiver and a coordinator represented by phase. up is a Boolean. crashes counts crashes already consumed, from 0 to Limit. phase is send, receipt or done. seen is the receiver's durable deduplication record; cache is a volatile hint. effects is a ghost count of externally meaningful applications, bounded by two to expose the first duplicate.</p>
+<p>A Crash loses volatile state but preserves durable state. Recover restores availability. Apply atomically commits the effect and its deduplication record. Finish represents the coordinator observing completion. Crash is disabled once done. The final self-loop makes completion explicit without disabling TLC deadlock checks.</p>
+<p>The atomic Apply is a substantive storage assumption. Two separately durable writes do not automatically form one transaction. Power loss between “do effect” and “record seen” is excluded here and studied in Exercise 3. The model also excludes disk corruption, Byzantine receivers, multiple intent IDs and expiry of deduplication records.</p>
+<h2 id="section-3">3. Translate the protocol into actions</h2>
+<p>Apply requires an available process and a sendable request. In corrected mode it consults seen; a duplicate preserves effects. The broken branch consults cache, which Crash clears. Both branches set seen and cache to TRUE and produce a receipt.</p>
+<p>Crash consumes one crash allowance and returns the unresolved request to send. Recover changes only up. Finish changes only phase. Every action constrains every next-state variable; UNCHANGED is a frame condition, not an optimization.</p>
+<p>The finite bounds Limit = 1 and 2 constrain crash opportunities, not retry identity. Increasing the bound permits more crash locations and recovery histories. The same intent is retried throughout.</p>
+<h2 id="section-4">4. State the theorem and strengthen the induction hypothesis</h2>
+<p>We want Spec ⇒ □(effects ≤ 1). A useful inductive predicate for corrected mode is:</p>
+<pre><code>J ≜ TypeOK ∧ (seen ⇔ effects = 1)
+</code></pre>
+<p>Initialization has seen = FALSE and effects = 0, so J holds. For preservation:</p>
+<ul>
+<li>Apply with seen = FALSE starts at effects = 0 by J and produces effects = 1 and seen = TRUE.</li>
+<li>Apply with seen = TRUE starts at effects = 1 and retains that count.</li>
+<li>Crash preserves both durable fields even though it clears cache.</li>
+<li>Recover and Finish preserve both fields.</li>
+<li>Stuttering changes nothing.</li>
+</ul>
+<p>Thus Init ⇒ J and J ∧ [Next]_vars ⇒ J′. TypeOK and the equivalence in J imply effects ∈ {0,1}, hence Safety. This is a hand-worked proof argument for every positive finite Limit under the atomic-storage assumptions, not a proof-assistant result.</p>
+<p>Safety alone is too weak as an induction hypothesis: it admits an unreachable state with seen = FALSE and effects = 1. Apply from that state would create a second effect. The strengthening excludes precisely that misleading combination.</p>
+<h2 id="section-5">5. Prove progress under an explicit crash assumption</h2>
+<p>Progress means eventual phase = done. Safety alone admits the behavior that stays at the initial state forever. unfair.cfg checks this missing-fairness case and should report a temporal counterexample.</p>
+<p>Corrected FairSpec adds weak fairness of Next. Let d be 3 when down, 2 when up and sending, 1 when up with a receipt, and 0 at done. Before completion use the lexicographic rank:</p>
+<pre><code>R = (Limit − crashes, d) ∈ ℕ × ℕ
+</code></pre>
+<p>Crash strictly decreases the first component, even if d rises. Recover, Apply and Finish decrease d while keeping the first component fixed. Before done, some non-stuttering next action is enabled. A well-founded rank rules out infinitely many such steps, and weak fairness rules out permanent stuttering in a nonterminal state. Therefore completion is eventual.</p>
+<p>The theorem depends on finitely many crashes and eventual scheduling. It gives no recovery deadline. An unbounded crash action could prevent completion forever.</p>
+<h2 id="section-6">6. Experiments and interpretation</h2>
+<p>Run the four configurations in the laboratory below. Predict each outcome before reading the recorded evidence. In the broken run, identify the first state violating Safety and verify that TypeOK still holds. In the unfair run, distinguish an infinite stuttering suffix from a duplicate-effect state.</p>
+<p>The repaired finite runs explore crash positions at two bounds. They do not establish durability of a real storage engine or atomicity of an external API call.</p>
+<h2 id="section-7">7. Exercises with worked answers</h2>
+<h3>Exercise 1 · Why is a stable intent ID necessary?</h3>
+<p>Suppose recovery allocates a new intent ID and deduplication is keyed by ID. Does durable seen still imply one effect for the original user request?</p>
+<details><summary>Hint and worked answer</summary>
+
+<p>The invariant is per key. Two distinct IDs have distinct deduplication records, so each may legitimately create one effect. Keep the original logical ID across recovery, or strengthen the model to relate retries to one durable request identity. Payload identity must also be checked against that ID.</p>
+</details>
+
+<h3>Exercise 2 · Prove the strengthening is needed</h3>
+<p>Give a state satisfying TypeOK and Safety from which the correct Apply can break Safety.</p>
+<details><summary>Worked answer</summary>
+
+<p>Take up = TRUE, phase = send, crashes = 0, effects = 1 and seen = FALSE. Cache can be either Boolean. Apply increments to two. The state is unreachable in the repaired model because it violates seen ⇔ effects = 1. Reachability and inductiveness are different obligations.</p>
+</details>
+
+<h3>Exercise 3 · Split the transaction</h3>
+<p>Replace Apply by DoEffect followed by RecordSeen, with a crash between them. Describe both write orders.</p>
+<details><summary>Worked answer</summary>
+
+<p>Effect first allows a crash to leave effects = 1 and seen = FALSE, so replay duplicates the effect. Seen first allows a crash to leave seen = TRUE and effects = 0, so replay suppresses a needed effect. Use a single transaction when both live in one store, or require a downstream idempotency contract and explicit reconciliation. An outbox alone does not make an arbitrary external effect atomic with a local record.</p>
+</details>
+
+<h3>Exercise 4 · Remove the crash bound</h3>
+<p>Which proof obligation fails if Crash may recur forever?</p>
+<details><summary>Worked answer</summary>
+
+<p>The first rank component has no finite natural bound. A run can alternate crash and recovery while postponing Finish. Fairness of Next is satisfied by those useful-looking transitions. Add a justified eventual-stability assumption, not an unexplained fairness clause, and recheck the exact desired progress formula.</p>
+</details>
+
+<h2 id="section-8">8. Implementation mapping and finish line</h2>
+<p>Map seen to a durable unique-key record, cache to process memory, Apply to one transactional/idempotent receiver operation, and Finish to receipt reconciliation. Log the stable intent and payload digest. Test a crash immediately after the durable commit but before acknowledgement.</p>
+<p>Finish when you can reproduce the four expected outcomes at both bounds, locate the volatile-state defect, prove all five preservation cases including stuttering, and explain exactly which transaction boundary the theorem assumes. The bridge to Lesson 13 is that recovery can preserve an artifact which has nevertheless become stale.</p>
+<section id="model-laboratory"><h2>Reproduce the finite experiments</h2><p>Use an existing Java 11+ runtime and the official tools JAR. Run these commands from this lesson directory, replacing TLA_TOOLS_JAR with its path. No installation is needed for the paper exercises.</p><pre><code>java -cp &quot;TLA_TOOLS_JAR&quot; tla2sany.SANY CrashRecovery.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config safe.cfg CrashRecovery.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config broken.cfg CrashRecovery.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config liveness.cfg CrashRecovery.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config unfair.cfg CrashRecovery.tla</code></pre><p>safe.cfg selects the repair and checks TypeOK and Safety. broken.cfg selects the defect and must violate Safety while remaining type-correct. liveness.cfg uses FairSpec and checks Progress; unfair.cfg checks the same property under Spec and must return a temporal counterexample. Constants remain fixed within each behavior. Default files set Limit = 1; for the expanded instance, copy a configuration and set Limit = 2.</p><p>To rerun all seven lessons at both bounds from the repository root, use the existing checker. It downloads nothing and writes logs to the chosen output folder.</p><pre><code>python scripts/check-extensions.py --jar PATH_TO/tla2tools.jar --output PATH_TO/check-results</code></pre><h3>Actual recorded SANY and TLC evidence</h3><p>SANY parsing and semantic analysis passed. All eight expected TLC outcomes matched for these exact source hashes. Recorded at 2026-12-07T02:07:30.670971+00:00; TLC 2.19 (official TLA+ tools release 1.7.4), one worker. Deadlock checking enabled; no state constraints or symmetry reduction.</p><div class="table-wrap"><table><thead><tr><th>Limit</th><th>Configuration</th><th>Observed outcome</th><th>Distinct states</th></tr></thead><tbody><tr><td>1</td><td>safe</td><td>Completed without errors</td><td>9</td></tr><tr><td>1</td><td>broken</td><td>Expected invariant violation: Safety</td><td>9</td></tr><tr><td>1</td><td>liveness</td><td>Completed without errors</td><td>9</td></tr><tr><td>1</td><td>unfair</td><td>Expected temporal violation: Progress</td><td>9</td></tr><tr><td>2</td><td>safe</td><td>Completed without errors</td><td>15</td></tr><tr><td>2</td><td>broken</td><td>Expected invariant violation: Safety</td><td>10</td></tr><tr><td>2</td><td>liveness</td><td>Completed without errors</td><td>15</td></tr><tr><td>2</td><td>unfair</td><td>Expected temporal violation: Progress</td><td>15</td></tr></tbody></table></div><p class="small">Negative runs stop at a counterexample; their counts are not exhaustive full-graph sizes. These finite instances do not prove arbitrary bounds, real storage semantics, or an implementation refinement. The mathematical derivations above are hand-worked; no proof-assistant validation is claimed. Raw logs are retained in CI artifacts.</p><p>Checker JAR SHA-256: <code>936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88</code>. <a href="verification.json">Machine-readable evidence and exact source hashes</a>.</p></section><section id="source-appendix"><h2>Complete source appendix</h2><p>These are the authoritative source bytes, escaped after Markdown rendering to preserve indentation. Download the whole repository for all relative links, or save this self-contained page for offline reading.</p><details class="source" data-source="CrashRecovery.tla"><summary>CrashRecovery.tla</summary><p><a href="CrashRecovery.tla" download>Download source</a></p><pre><code>---- MODULE CrashRecovery ----
+EXTENDS Naturals
+CONSTANTS Broken, Limit
+ASSUME Broken \in BOOLEAN /\ Limit \in Nat /\ Limit &gt; 0
+VARIABLES up, crashes, phase, seen, cache, effects
+vars == &lt;&lt;up, crashes, phase, seen, cache, effects&gt;&gt;
+Init == /\ up = TRUE /\ crashes = 0 /\ phase = &quot;send&quot;
+        /\ seen = FALSE /\ cache = FALSE /\ effects = 0
+Apply == /\ up /\ phase = &quot;send&quot; /\ effects &lt; 2
+         /\ phase&#x27; = &quot;receipt&quot; /\ seen&#x27; = TRUE /\ cache&#x27; = TRUE
+         /\ effects&#x27; = IF (IF Broken THEN cache ELSE seen) THEN effects ELSE effects + 1
+         /\ UNCHANGED &lt;&lt;up, crashes&gt;&gt;
+Crash == /\ up /\ crashes &lt; Limit /\ phase # &quot;done&quot;
+         /\ up&#x27; = FALSE /\ crashes&#x27; = crashes + 1
+         /\ cache&#x27; = FALSE /\ phase&#x27; = &quot;send&quot; /\ UNCHANGED &lt;&lt;seen, effects&gt;&gt;
+Recover == /\ ~up /\ up&#x27; = TRUE /\ UNCHANGED &lt;&lt;crashes, phase, seen, cache, effects&gt;&gt;
+Finish == /\ up /\ phase = &quot;receipt&quot; /\ phase&#x27; = &quot;done&quot;
+          /\ UNCHANGED &lt;&lt;up, crashes, seen, cache, effects&gt;&gt;
+Done == phase = &quot;done&quot;
+Next == Apply \/ Crash \/ Recover \/ Finish \/ (Done /\ UNCHANGED vars)
+Spec == Init /\ [][Next]_vars
+FairSpec == Spec /\ WF_vars(Next)
+TypeOK == /\ up \in BOOLEAN /\ crashes \in 0..Limit
+          /\ phase \in {&quot;send&quot;, &quot;receipt&quot;, &quot;done&quot;} /\ seen \in BOOLEAN
+          /\ cache \in BOOLEAN /\ effects \in 0..2
+Safety == effects &lt;= 1
+Progress == &lt;&gt;Done
+====
+</code></pre></details><details class="source" data-source="broken.cfg"><summary>broken.cfg</summary><p><a href="broken.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = TRUE
+  Limit = 1
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details><details class="source" data-source="liveness.cfg"><summary>liveness.cfg</summary><p><a href="liveness.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 1
+SPECIFICATION FairSpec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details><details class="source" data-source="safe.cfg"><summary>safe.cfg</summary><p><a href="safe.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 1
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details><details class="source" data-source="unfair.cfg"><summary>unfair.cfg</summary><p><a href="unfair.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 1
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details><details class="source" data-source="verification.json"><summary>verification.json</summary><p><a href="verification.json" download>Download source</a></p><pre><code>{
+  &quot;lesson&quot;: &quot;12-crash-recovery&quot;,
+  &quot;checkedAtUtc&quot;: &quot;2026-12-07T02:07:30.670971+00:00&quot;,
+  &quot;checker&quot;: &quot;TLC 2.19 (official TLA+ tools release 1.7.4)&quot;,
+  &quot;jarSha256&quot;: &quot;936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88&quot;,
+  &quot;workers&quot;: 1,
+  &quot;modelSha256&quot;: &quot;AF2AF29D1D4BCED4B60036B00340ABB0A30CAA80EE868BE769A02650D15656C2&quot;,
+  &quot;suites&quot;: [
+    {
+      &quot;bounds&quot;: {
+        &quot;Limit&quot;: 1
+      },
+      &quot;parser&quot;: {
+        &quot;passed&quot;: true,
+        &quot;exitCode&quot;: 0,
+        &quot;modelSha256&quot;: &quot;AF2AF29D1D4BCED4B60036B00340ABB0A30CAA80EE868BE769A02650D15656C2&quot;,
+        &quot;outcome&quot;: &quot;Parsed and semantically analyzed&quot;
+      },
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;12&quot;,
+          &quot;distinct&quot;: &quot;9&quot;,
+          &quot;modelSha256&quot;: &quot;AF2AF29D1D4BCED4B60036B00340ABB0A30CAA80EE868BE769A02650D15656C2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;F8B357C0CDA6EDC0A2E268B077CEF4A810ABCF2E890531F95862C920EFB77CFB&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;F8B357C0CDA6EDC0A2E268B077CEF4A810ABCF2E890531F95862C920EFB77CFB&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;Safety&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: Safety&quot;,
+          &quot;generated&quot;: &quot;10&quot;,
+          &quot;distinct&quot;: &quot;9&quot;,
+          &quot;modelSha256&quot;: &quot;AF2AF29D1D4BCED4B60036B00340ABB0A30CAA80EE868BE769A02650D15656C2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;DEEB73BC5B3373265D3E63FBE9F217F7E575286E265F3C714DD8F071FC5C7DDD&quot;,
+          &quot;case&quot;: &quot;broken&quot;,
+          &quot;configSha256&quot;: &quot;DEEB73BC5B3373265D3E63FBE9F217F7E575286E265F3C714DD8F071FC5C7DDD&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;12&quot;,
+          &quot;distinct&quot;: &quot;9&quot;,
+          &quot;modelSha256&quot;: &quot;AF2AF29D1D4BCED4B60036B00340ABB0A30CAA80EE868BE769A02650D15656C2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;E3B1051C47FCB453FC9D803CF998DF1FAF74F4AB24B0FFD8FB23890E1329D719&quot;,
+          &quot;case&quot;: &quot;liveness&quot;,
+          &quot;configSha256&quot;: &quot;E3B1051C47FCB453FC9D803CF998DF1FAF74F4AB24B0FFD8FB23890E1329D719&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;12&quot;,
+          &quot;distinct&quot;: &quot;9&quot;,
+          &quot;modelSha256&quot;: &quot;AF2AF29D1D4BCED4B60036B00340ABB0A30CAA80EE868BE769A02650D15656C2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;73273E1F96B30FE9AB9CEB56B4025E39DF3C6E84A7B26646446C0427E0400938&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;73273E1F96B30FE9AB9CEB56B4025E39DF3C6E84A7B26646446C0427E0400938&quot;
+        }
+      ]
+    },
+    {
+      &quot;bounds&quot;: {
+        &quot;Limit&quot;: 2
+      },
+      &quot;parser&quot;: null,
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;21&quot;,
+          &quot;distinct&quot;: &quot;15&quot;,
+          &quot;modelSha256&quot;: &quot;AF2AF29D1D4BCED4B60036B00340ABB0A30CAA80EE868BE769A02650D15656C2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;F8B357C0CDA6EDC0A2E268B077CEF4A810ABCF2E890531F95862C920EFB77CFB&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;Safety&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: Safety&quot;,
+          &quot;generated&quot;: &quot;11&quot;,
+          &quot;distinct&quot;: &quot;10&quot;,
+          &quot;modelSha256&quot;: &quot;AF2AF29D1D4BCED4B60036B00340ABB0A30CAA80EE868BE769A02650D15656C2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;,
+          &quot;case&quot;: &quot;broken&quot;,
+          &quot;configSha256&quot;: &quot;DEEB73BC5B3373265D3E63FBE9F217F7E575286E265F3C714DD8F071FC5C7DDD&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;21&quot;,
+          &quot;distinct&quot;: &quot;15&quot;,
+          &quot;modelSha256&quot;: &quot;AF2AF29D1D4BCED4B60036B00340ABB0A30CAA80EE868BE769A02650D15656C2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;,
+          &quot;case&quot;: &quot;liveness&quot;,
+          &quot;configSha256&quot;: &quot;E3B1051C47FCB453FC9D803CF998DF1FAF74F4AB24B0FFD8FB23890E1329D719&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;21&quot;,
+          &quot;distinct&quot;: &quot;15&quot;,
+          &quot;modelSha256&quot;: &quot;AF2AF29D1D4BCED4B60036B00340ABB0A30CAA80EE868BE769A02650D15656C2&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;73273E1F96B30FE9AB9CEB56B4025E39DF3C6E84A7B26646446C0427E0400938&quot;
+        }
+      ]
+    }
+  ]
+}
+</code></pre></details></section><section id="official-resources"><h2>Official resources and further study</h2><ul><li><a href="https://lamport.azurewebsites.net/tla/book.html">Specifying Systems</a>: behaviors and invariants; chapter 8 for fairness, chapter 10 for composition, and chapter 14 for TLC.</li><li><a href="https://lamport.azurewebsites.net/tla/safety-liveness.pdf">Safety, Liveness, and Fairness</a>: mathematical definitions and their scope.</li><li><a href="https://github.com/tlaplus/tlaplus/blob/master/USE.md">Official TLA+ CLI instructions</a>: SANY and TLC.</li></ul></section><nav aria-label="Course navigation"><a href="../../project-proposal.html#lesson-12-crash-recovery">Back to all eighteen projects</a><a href="../../verification.html#lesson-12-verification">Course verification report</a><a href="../../lesson-11-agent-orchestration/lesson.html">Previous lesson</a><a href="../13-dependency-graphs/lesson.html">Next lesson</a></nav><footer>Finite checking, hand-worked proofs, and implementation claims have separate scopes. This page has no scripts, external assets or progress tracking.</footer></main></body></html>

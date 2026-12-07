@@ -19,6 +19,202 @@
         "success",
         "overclaim"
       ]
+    },
+    {
+      "id": "12-crash-recovery",
+      "title": "Crash recovery and durable deduplication",
+      "url": "lessons/12-crash-recovery/lesson.html",
+      "record": "lessons/12-crash-recovery/verification.json",
+      "sourceRecord": "lessons/12-crash-recovery/verification.json",
+      "module": "lessons/12-crash-recovery/CrashRecovery.tla",
+      "configDirectory": "lessons/12-crash-recovery",
+      "summary": "Separate durable receiver state from a volatile cache, then replay a request after a crash without repeating its effect.",
+      "requires": "Lesson 11; sets, actions, invariants and weak fairness.",
+      "cases": [
+        "safe",
+        "broken",
+        "liveness",
+        "unfair"
+      ],
+      "parameters": {
+        "Limit": "Limit"
+      },
+      "bounds": [
+        {
+          "Limit": 1
+        },
+        {
+          "Limit": 2
+        }
+      ]
+    },
+    {
+      "id": "13-dependency-graphs",
+      "title": "Dependency graphs and stale downstream work",
+      "url": "lessons/13-dependency-graphs/lesson.html",
+      "record": "lessons/13-dependency-graphs/verification.json",
+      "sourceRecord": "lessons/13-dependency-graphs/verification.json",
+      "module": "lessons/13-dependency-graphs/DependencyGraph.tla",
+      "configDirectory": "lessons/13-dependency-graphs",
+      "summary": "Model a three-node build chain and invalidate dependent artifacts when the upstream revision changes.",
+      "requires": "Lessons 11–12; functions, snapshots and induction.",
+      "cases": [
+        "safe",
+        "broken",
+        "liveness",
+        "unfair"
+      ],
+      "parameters": {
+        "Limit": "Limit"
+      },
+      "bounds": [
+        {
+          "Limit": 2
+        },
+        {
+          "Limit": 3
+        }
+      ]
+    },
+    {
+      "id": "14-merge-races",
+      "title": "Merge races and compare-and-swap",
+      "url": "lessons/14-merge-races/lesson.html",
+      "record": "lessons/14-merge-races/verification.json",
+      "sourceRecord": "lessons/14-merge-races/verification.json",
+      "module": "lessons/14-merge-races/MergeRace.tla",
+      "configDirectory": "lessons/14-merge-races",
+      "summary": "Let concurrent writers publish snapshots of one target; use compare-and-swap and refresh to preserve every accepted update.",
+      "requires": "Lessons 11–13; sequences, function updates and atomicity.",
+      "cases": [
+        "safe",
+        "broken",
+        "liveness",
+        "unfair"
+      ],
+      "parameters": {
+        "Limit": "Limit"
+      },
+      "bounds": [
+        {
+          "Limit": 2
+        },
+        {
+          "Limit": 3
+        }
+      ]
+    },
+    {
+      "id": "15-verification-quorums",
+      "title": "Verification quorums and intersecting evidence",
+      "url": "lessons/15-verification-quorums/lesson.html",
+      "record": "lessons/15-verification-quorums/verification.json",
+      "sourceRecord": "lessons/15-verification-quorums/verification.json",
+      "module": "lessons/15-verification-quorums/VerificationQuorum.tla",
+      "configDirectory": "lessons/15-verification-quorums",
+      "summary": "Derive why two majorities intersect, and identify the non-equivocation assumption that makes a certificate unique.",
+      "requires": "Lessons 11 and 14; cardinality, functions and pigeonhole arguments.",
+      "cases": [
+        "safe",
+        "broken",
+        "liveness",
+        "unfair"
+      ],
+      "parameters": {
+        "Limit": "Limit"
+      },
+      "bounds": [
+        {
+          "Limit": 3
+        },
+        {
+          "Limit": 5
+        }
+      ]
+    },
+    {
+      "id": "16-resource-scheduling",
+      "title": "Resource scheduling, capacity and starvation",
+      "url": "lessons/16-resource-scheduling/lesson.html",
+      "record": "lessons/16-resource-scheduling/verification.json",
+      "sourceRecord": "lessons/16-resource-scheduling/verification.json",
+      "module": "lessons/16-resource-scheduling/ResourceScheduler.tla",
+      "configDirectory": "lessons/16-resource-scheduling",
+      "summary": "Prove a capacity-one scheduler safe, and separate one-shot completion from starvation freedom for recurring clients.",
+      "requires": "Lessons 08, 14–15; finite sets, rankings and fairness.",
+      "cases": [
+        "safe",
+        "broken",
+        "liveness",
+        "unfair"
+      ],
+      "parameters": {
+        "Limit": "Limit"
+      },
+      "bounds": [
+        {
+          "Limit": 2
+        },
+        {
+          "Limit": 3
+        }
+      ]
+    },
+    {
+      "id": "17-adaptive-policies",
+      "title": "Adaptive orchestration and policy epochs",
+      "url": "lessons/17-adaptive-policies/lesson.html",
+      "record": "lessons/17-adaptive-policies/verification.json",
+      "sourceRecord": "lessons/17-adaptive-policies/verification.json",
+      "module": "lessons/17-adaptive-policies/AdaptivePolicy.tla",
+      "configDirectory": "lessons/17-adaptive-policies",
+      "summary": "Change the verification policy while a job is in flight without accepting attestations from an older policy epoch.",
+      "requires": "Lessons 11, 13 and 15; relations, quantifiers and immutable evidence.",
+      "cases": [
+        "safe",
+        "broken",
+        "liveness",
+        "unfair"
+      ],
+      "parameters": {
+        "Limit": "Limit"
+      },
+      "bounds": [
+        {
+          "Limit": 2
+        },
+        {
+          "Limit": 3
+        }
+      ]
+    },
+    {
+      "id": "18-refinement",
+      "title": "Refinement from staged writes to an abstract counter",
+      "url": "lessons/18-refinement/lesson.html",
+      "record": "lessons/18-refinement/verification.json",
+      "sourceRecord": "lessons/18-refinement/verification.json",
+      "module": "lessons/18-refinement/StagedCounter.tla",
+      "configDirectory": "lessons/18-refinement",
+      "summary": "Map a two-phase implementation to an abstract counter, distinguishing hidden preparation from an observable commit.",
+      "requires": "Lessons 01, 11–17; action relations, temporal implication and refinement maps.",
+      "cases": [
+        "safe",
+        "broken",
+        "liveness",
+        "unfair"
+      ],
+      "parameters": {
+        "Limit": "Limit"
+      },
+      "bounds": [
+        {
+          "Limit": 2
+        },
+        {
+          "Limit": 3
+        }
+      ]
     }
   ]
 }

@@ -18,7 +18,7 @@ With an existing Java 11+ runtime, Python 3.10+ and the official checksum-pinned
 
 Obtain the JAR from the [official TLA+ releases](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4). The runner downloads and installs nothing. It keeps raw logs and its summary under ignored results/tlc/. A nonzero exit for the designated violation is expected; arbitrary tool errors fail the test.
 
-The root GitHub Actions workflow checks all eleven models and 46 expectations, reruns the Python mirror at both bounds, and retains logs and summaries for seven days. To reproduce all TLC checks from the repository root:
+The root GitHub Actions workflow checks all eighteen models and 102 expectations, reruns the Python mirror at both bounds, and retains logs and summaries for seven days. To reproduce all TLC checks from the repository root:
 
     python scripts/verify_models.py --jar PATH_TO/tla2tools.jar --output PATH_TO/check-results
 

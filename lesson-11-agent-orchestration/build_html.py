@@ -114,9 +114,10 @@ page = (
     '<meta name="viewport" content="width=device-width, initial-scale=1">'
     '<title>Lesson 11 | Verified coding-agent orchestration</title><style>' + css +
     '</style></head><body><main><div class="eyebrow">TLA+ Learning Lab / advanced extension</div>'
-    '<p><a href="../project-proposal.html#lesson-11-agent-orchestration">Back to all eleven projects</a> · '
+    '<p><a href="../project-proposal.html#lesson-11-agent-orchestration">Back to all eighteen projects</a> · '
     '<a href="../verification.html#lesson-11-verification">Course verification report</a></p>'
     '<nav aria-label="Lesson navigation">' + navhtml + '</nav>' + body +
+    '<p><a href="../lessons/12-crash-recovery/lesson.html">Next: Lesson 12 — crash recovery</a></p>'
     '<footer>Lesson 11 of the TLA+ Learning Lab. Source listings are embedded for offline reading. '
     'Finite TLC results and mathematical proof arguments are labeled separately.</footer></main></body></html>'
 )

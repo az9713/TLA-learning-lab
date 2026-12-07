@@ -1,4 +1,4 @@
-"""Parse every module and check all 46 configured expectations. Standard library only."""
+"""Parse every module and check all 102 configured expectations. Standard library only."""
 from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
@@ -64,15 +64,19 @@ def main():
     advanced = checker.make_report(jar, suites)
     (output / "lesson-11-summary.json").write_text(
         json.dumps(advanced, indent=2) + "\n", encoding="utf-8", newline="\n")
-    count = len(rows) + sum(len(s["cases"]) for s in suites)
+    extension_spec = importlib.util.spec_from_file_location("extensions", ROOT / "scripts/check-extensions.py")
+    extension_checker = importlib.util.module_from_spec(extension_spec)
+    extension_spec.loader.exec_module(extension_checker)
+    extensions = extension_checker.check_all(jar, args.java, output / "extensions", args.timeout)
+    count = extensions["experimentCount"] + len(rows) + sum(len(s["cases"]) for s in suites)
     passed = (len(parsers) == 10 and all(r["passed"] for r in parsers)
               and all(r["passed"] for r in rows) and checker.report_passed(advanced)
-              and count == 46)
+              and extensions["passed"] and count == 102)
     report = {
         "checkedAtUtc": datetime.now(timezone.utc).isoformat(),
         "jarSha256": checker.digest(jar), "workers": 1, "passed": passed,
-        "moduleCount": len(parsers) + 1, "experimentCount": count,
-        "parsers": parsers, "foundationalCases": rows, "lesson11": advanced,
+        "moduleCount": len(parsers) + 8, "experimentCount": count,
+        "parsers": parsers, "foundationalCases": rows, "lesson11": advanced, "extensions": extensions,
     }
     (output / "summary.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n")

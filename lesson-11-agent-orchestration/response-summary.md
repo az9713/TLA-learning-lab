@@ -1,6 +1,6 @@
 # Lesson 11 maintenance record
 
-The published reader-facing material is [lesson.html](lesson.html). The lesson is now integrated with the eleven-project course map and the shared verification report.
+The published reader-facing material is [lesson.html](lesson.html). The lesson is now integrated with the eighteen-project course map and the shared verification report.
 
 The model has three correctness boundaries: fenced lease authority, verification tied to an immutable revision, and durable receiver deduplication by a stable publication intent. Its hand-worked safety and progress arguments remain separate from finite checking and do not claim proof-assistant validation.
 
@@ -16,4 +16,4 @@ The independent mirror separately matched all sixteen expectations. Its original
 
 Source listings are escaped and inserted after Markdown rendering. Regression tests verify exact source round trips and compile the embedded Python, addressing the former indentation defect. Lesson navigation returns to the course map and verification record.
 
-GitHub Actions parses all eleven modules, checks 46 TLC expectations, reruns both mirror bounds, validates the generated HTML and source hashes, and retains raw logs and summaries as short-lived artifacts. The workflow distinguishes intended property failures from tool errors and timeouts.
+GitHub Actions parses all eighteen modules, checks 102 TLC expectations, reruns both mirror bounds, validates the generated HTML and source hashes, and retains raw logs and summaries as short-lived artifacts. The workflow distinguishes intended property failures from tool errors and timeouts.

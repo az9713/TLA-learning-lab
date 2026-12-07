@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   model-checks:
-    name: SANY and TLC (46 experiments)
+    name: SANY and TLC (102 experiments)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -39,10 +39,11 @@ jobs:
         run: |
           node scripts/build-course.mjs
           python lesson-11-agent-orchestration/build_html.py
+          python scripts/build-extensions.py
           node scripts/check-site.mjs
           python -m unittest discover -s tests -v
           git diff --exit-code
-      - name: Parse all eleven models and check all 46 expected outcomes
+      - name: Parse all eighteen models and check all 102 expected outcomes
         run: python scripts/verify_models.py --jar "$RUNNER_TEMP/tla2tools.jar" --output "$RUNNER_TEMP/model-checks"
       - name: Independently check the Lesson 11 Python mirror at both bounds
         working-directory: lesson-11-agent-orchestration
@@ -61,6 +62,7 @@ jobs:
             ${{ runner.temp }}/model-checks/summary.json
             ${{ runner.temp }}/model-checks/lesson-11-summary.json
             ${{ runner.temp }}/model-checks/mirror-*.json
+            ${{ runner.temp }}/model-checks/extensions/**/summary.json
   browser-tests:
     name: Browser navigation (Chromium and Firefox)
     runs-on: ubuntu-latest
@@ -85,6 +87,7 @@ jobs:
           python -m pip install -r requirements-dev.txt
           node scripts/build-course.mjs
           python lesson-11-agent-orchestration/build_html.py
+          python scripts/build-extensions.py
           git diff --exit-code
       - name: Test tabs, keyboard navigation and lesson links
         run: npm run test:browser

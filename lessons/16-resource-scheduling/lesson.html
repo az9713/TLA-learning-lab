@@ -1,0 +1,241 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lesson 16 | Resource scheduling, capacity and starvation | TLA+ Learning Lab</title><style>html{color-scheme:dark;scroll-behavior:smooth}*{box-sizing:border-box}body{margin:0;background:#10141b;color:#ecf0f6;font:17px/1.7 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:35px 25px 70px}a{color:#8fe4c3}a:focus-visible,summary:focus-visible{outline:3px solid #ffd18a;outline-offset:4px}h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.15}h2{border-top:1px solid #344154;padding-top:30px;margin-top:45px;scroll-margin-top:20px}h3{color:#bfe6ff}nav{display:flex;gap:14px;flex-wrap:wrap;margin:22px 0}.note,details{border:1px solid #344154;background:#19212d;border-radius:10px;padding:18px;margin:18px 0}summary{cursor:pointer;color:#8fe4c3;font-weight:bold}pre{overflow:auto;white-space:pre;padding:18px;background:#0c1017;border:1px solid #344154;border-radius:8px;font:14px/1.6 Consolas,monospace}pre code{white-space:pre}code{color:#bfe6ff}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{border:1px solid #344154;padding:10px;text-align:left;vertical-align:top}th{background:#19212d}.small,footer{color:#b6c2d4;font-size:.88rem}li{margin:8px 0}footer{border-top:1px solid #344154;margin-top:40px;padding-top:20px}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{body{background:white;color:black}pre,details,th{background:white;color:black}code,a,h3{color:#123}nav{display:none}}</style></head><body><main><div class="small">TLA+ Learning Lab · Advanced course</div><nav aria-label="Course navigation"><a href="../../project-proposal.html#lesson-16-resource-scheduling">Back to all eighteen projects</a><a href="../../verification.html#lesson-16-verification">Course verification report</a><a href="../15-verification-quorums/lesson.html">Previous lesson</a><a href="../17-adaptive-policies/lesson.html">Next lesson</a></nav><nav aria-label="Lesson contents"><a href="#section-1">1. Step zero: fill one slot twice</a><a href="#section-2">2. Model a finite batch explicitly</a><a href="#section-3">3. Capacity as a state predicate</a><a href="#section-4">4. Discharge every preservation obligation</a><a href="#section-5">5. What fairness proves in this particular model</a><a href="#section-6">6. Laboratory</a><a href="#section-7">7. Exercises with worked answers</a><a href="#section-8">8. Implementation mapping and finish line</a></nav><h1>Lesson 16 · Resource scheduling, capacity and starvation</h1>
+<p><strong>Prerequisites:</strong> Lessons 08, 14–15. <strong>Time:</strong> 3–4 hours. <strong>Objective:</strong> prove bounded resource usage and distinguish finite-batch completion from starvation freedom in a recurring service.</p>
+<h2 id="section-1">1. Step zero: fill one slot twice</h2>
+<p>Draw one execution slot and two waiting tasks. Start task 1. The running set now has cardinality one. Evaluate the guards “running &lt; 1” and “running ≤ 1” before starting task 2.</p>
+<p>The hand witness Start(1) → Start(2) under the broken guard leaves two tasks running in a capacity-one system. Both task statuses remain well-typed. The error is an admission boundary, not corrupted data.</p>
+<p>For the repaired scheduler, list an allowed complete run for two tasks. Then write the infinite behavior that never leaves the initial all-waiting state. The latter is safe but does not finish.</p>
+<h2 id="section-2">2. Model a finite batch explicitly</h2>
+<p>Tasks = 1..Limit, with Limit = 2 or 3. phase maps each task to wait, run or done. Running is derived from phase rather than stored as a second count that could drift out of sync.</p>
+<p>Start(t) requires a waiting task and a free slot. Finish(t) requires a running task. Done means every task is done. The terminal self-loop retains explicit completed behavior. No task arrives, restarts or cancels. Every running task can finish in one abstract action.</p>
+<p>Start's check and update are atomic. A real scheduler must use a lock, transaction, semaphore or equivalent authority boundary. Two workers reading the same free capacity and later updating independently would implement a different transition system.</p>
+<p>The model does not include heterogeneous demands, memory fragmentation, deadlines, preemption, worker crashes or tasks that hang forever. Those are meaningful extensions, not hidden guarantees.</p>
+<h2 id="section-3">3. Capacity as a state predicate</h2>
+<p>For general capacity C, the requirement is |Running| ≤ C. Here C = 1. The corrected guard requires |Running| &lt; 1. Since Start changes one previously waiting task to run, the next running count is the old count plus one.</p>
+<p>TypeOK restricts phase's function domain and codomain. It does not constrain the number of entries equal to run. Thus the deliberate overflow remains within TypeOK.</p>
+<p>A useful state description is J ≜ TypeOK ∧ Safety. Unlike some earlier lessons, this predicate is itself sufficient for the simple capacity induction.</p>
+<h2 id="section-4">4. Discharge every preservation obligation</h2>
+<p>Init has an empty Running set, so J holds. In Start(t), the guard and cardinality's integrality imply the old Running set is empty. The new set is exactly {t}, satisfying capacity. Finish(t) removes precisely t from Running and cannot increase its size. The completed self-loop and specification stuttering leave phase unchanged.</p>
+<p>Therefore Init ⇒ J and J ∧ [Next]_vars ⇒ J′. The broken guard admits the old count one; Start then creates count two. This isolates the failed preservation implication.</p>
+<p>For multiple resources, capacity becomes a vector inequality. If demand(t,r) is task t's demand for resource r, require Σ over running t of demand(t,r) ≤ Capacity(r) for every r. Atomic admission must check the whole vector; independent per-resource reservations can introduce additional deadlock states.</p>
+<h2 id="section-5">5. What fairness proves in this particular model</h2>
+<p>Define W and R as the waiting and running task sets. The natural rank is:</p>
+<pre><code>rank = 2|W| + |R|
+</code></pre>
+<p>Start reduces |W| by one and increases |R| by one, so rank decreases by one. Finish reduces |R| by one, also decreasing rank by one. The rank is nonnegative, and every non-stuttering step before Done decreases it.</p>
+<p>Whenever unfinished tasks remain, either a running task can finish, or a waiting task can start. Under weak fairness of Next, an enabled non-stuttering system step cannot be postponed forever. A finite descending rank then implies eventual Done.</p>
+<p>This proves termination of a finite one-shot batch. It is not a per-client starvation theorem for a recurring scheduler. With repeated arrivals, rank can rise. With one task continually re-entering the queue, other actions can happen forever while another task is denied the slot.</p>
+<p>An unfair liveness counterexample need not show excessive resource use. Permanent initial stuttering is enough to violate eventual completion while preserving Safety forever.</p>
+<h2 id="section-6">6. Laboratory</h2>
+<p>Run four experiments at both task counts. Predict the maximum repaired state-space size from the three statuses per task, then compare that crude upper bound with TLC's reachable states. Safety excludes many of the 3^Limit possible assignments.</p>
+<p>For each liveness run, identify which formula was checked and which fairness condition the specification contains. A successful capacity check by itself says nothing about eventual task completion.</p>
+<h2 id="section-7">7. Exercises with worked answers</h2>
+<h3>Exercise 1 · Capacity two</h3>
+<p>Generalize the guard and invariant to capacity C = 2. What is the smallest task population that exposes the same off-by-one bug?</p>
+<details><summary>Worked answer</summary>
+
+<p>Use |Running| &lt; C in Start and |Running| ≤ C in Safety. The broken guard ≤ C admits the third running task, so at least three tasks are required. A two-task instance cannot expose that overflow; choose test bounds from the failure mechanism.</p>
+</details>
+
+<h3>Exercise 2 · Recurring clients and fairness</h3>
+<p>Add a transition returning done tasks to wait. Is WF(Next) enough to prevent starvation?</p>
+<details><summary>Worked answer</summary>
+
+<p>No. One client can finish and rejoin repeatedly while another waits. Next keeps making non-stuttering progress. Weak fairness of an individual Start may also be insufficient if its free-slot opportunities are repeatedly interrupted. Strong fairness can exclude neglect of an infinitely often enabled Start, but that is a stronger scheduler contract that needs justification.</p>
+</details>
+
+<h3>Exercise 3 · Hold-and-wait deadlock</h3>
+<p>Two tasks need resources X and Y and reserve one at a time. Construct a stuck state.</p>
+<details><summary>Worked answer</summary>
+
+<p>Task A holds X and waits for Y while B holds Y and waits for X. Neither can finish acquisition or execute. Atomic reservation of the full demand vector, a global resource order, or a release-and-retry protocol can remove that cycle, each with its own fairness obligations. The one-resource model cannot exhibit this deadlock.</p>
+</details>
+
+<h3>Exercise 4 · A hung task</h3>
+<p>Make Finish unavailable for one running task. Which theorem fails?</p>
+<details><summary>Worked answer</summary>
+
+<p>Capacity can remain safe while progress fails because the slot stays occupied. Fairness cannot force a disabled Finish. Model cancellation, bounded execution or recovery explicitly and state the environmental assumption that makes one of those actions possible.</p>
+</details>
+
+<h2 id="section-8">8. Implementation mapping and finish line</h2>
+<p>Derive occupancy from authoritative reservations where possible. A monitoring dashboard's eventually consistent count is not an admission lock. Treat lease expiry, cancellation and cleanup as state transitions, and prove they neither release a resource twice nor retain it forever under the stated assumptions.</p>
+<p>Finish with the rank calculation, the two-task overflow witness, all four expected results at both bounds, and a precise sentence explaining why one-shot termination is weaker than recurring starvation freedom. Lesson 17 studies policy changes during the same execution.</p>
+<section id="model-laboratory"><h2>Reproduce the finite experiments</h2><p>Use an existing Java 11+ runtime and the official tools JAR. Run these commands from this lesson directory, replacing TLA_TOOLS_JAR with its path. No installation is needed for the paper exercises.</p><pre><code>java -cp &quot;TLA_TOOLS_JAR&quot; tla2sany.SANY ResourceScheduler.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config safe.cfg ResourceScheduler.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config broken.cfg ResourceScheduler.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config liveness.cfg ResourceScheduler.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config unfair.cfg ResourceScheduler.tla</code></pre><p>safe.cfg selects the repair and checks TypeOK and Safety. broken.cfg selects the defect and must violate Safety while remaining type-correct. liveness.cfg uses FairSpec and checks Progress; unfair.cfg checks the same property under Spec and must return a temporal counterexample. Constants remain fixed within each behavior. Default files set Limit = 2; for the expanded instance, copy a configuration and set Limit = 3.</p><p>To rerun all seven lessons at both bounds from the repository root, use the existing checker. It downloads nothing and writes logs to the chosen output folder.</p><pre><code>python scripts/check-extensions.py --jar PATH_TO/tla2tools.jar --output PATH_TO/check-results</code></pre><h3>Actual recorded SANY and TLC evidence</h3><p>SANY parsing and semantic analysis passed. All eight expected TLC outcomes matched for these exact source hashes. Recorded at 2026-12-07T02:08:28.230734+00:00; TLC 2.19 (official TLA+ tools release 1.7.4), one worker. Deadlock checking enabled; no state constraints or symmetry reduction.</p><div class="table-wrap"><table><thead><tr><th>Limit</th><th>Configuration</th><th>Observed outcome</th><th>Distinct states</th></tr></thead><tbody><tr><td>2</td><td>safe</td><td>Completed without errors</td><td>8</td></tr><tr><td>2</td><td>broken</td><td>Expected invariant violation: Safety</td><td>5</td></tr><tr><td>2</td><td>liveness</td><td>Completed without errors</td><td>8</td></tr><tr><td>2</td><td>unfair</td><td>Expected temporal violation: Progress</td><td>8</td></tr><tr><td>3</td><td>safe</td><td>Completed without errors</td><td>20</td></tr><tr><td>3</td><td>broken</td><td>Expected invariant violation: Safety</td><td>6</td></tr><tr><td>3</td><td>liveness</td><td>Completed without errors</td><td>20</td></tr><tr><td>3</td><td>unfair</td><td>Expected temporal violation: Progress</td><td>20</td></tr></tbody></table></div><p class="small">Negative runs stop at a counterexample; their counts are not exhaustive full-graph sizes. These finite instances do not prove arbitrary bounds, real storage semantics, or an implementation refinement. The mathematical derivations above are hand-worked; no proof-assistant validation is claimed. Raw logs are retained in CI artifacts.</p><p>Checker JAR SHA-256: <code>936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88</code>. <a href="verification.json">Machine-readable evidence and exact source hashes</a>.</p></section><section id="source-appendix"><h2>Complete source appendix</h2><p>These are the authoritative source bytes, escaped after Markdown rendering to preserve indentation. Download the whole repository for all relative links, or save this self-contained page for offline reading.</p><details class="source" data-source="ResourceScheduler.tla"><summary>ResourceScheduler.tla</summary><p><a href="ResourceScheduler.tla" download>Download source</a></p><pre><code>---- MODULE ResourceScheduler ----
+EXTENDS Naturals, FiniteSets
+CONSTANTS Broken, Limit
+ASSUME Broken \in BOOLEAN /\ Limit \in Nat /\ Limit &gt;= 2
+Tasks == 1..Limit
+VARIABLE phase
+vars == &lt;&lt;phase&gt;&gt;
+Init == phase = [t \in Tasks |-&gt; &quot;wait&quot;]
+Running == {t \in Tasks : phase[t] = &quot;run&quot;}
+Start(t) == /\ phase[t] = &quot;wait&quot;
+            /\ (IF Broken THEN Cardinality(Running) &lt;= 1 ELSE Cardinality(Running) &lt; 1)
+            /\ phase&#x27; = [phase EXCEPT ![t] = &quot;run&quot;]
+Finish(t) == /\ phase[t] = &quot;run&quot; /\ phase&#x27; = [phase EXCEPT ![t] = &quot;done&quot;]
+Done == \A t \in Tasks : phase[t] = &quot;done&quot;
+Next == (\E t \in Tasks : Start(t) \/ Finish(t)) \/ (Done /\ UNCHANGED vars)
+Spec == Init /\ [][Next]_vars
+FairSpec == Spec /\ WF_vars(Next)
+TypeOK == phase \in [Tasks -&gt; {&quot;wait&quot;, &quot;run&quot;, &quot;done&quot;}]
+Safety == Cardinality(Running) &lt;= 1
+Progress == &lt;&gt;Done
+====
+</code></pre></details><details class="source" data-source="broken.cfg"><summary>broken.cfg</summary><p><a href="broken.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = TRUE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details><details class="source" data-source="liveness.cfg"><summary>liveness.cfg</summary><p><a href="liveness.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION FairSpec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details><details class="source" data-source="safe.cfg"><summary>safe.cfg</summary><p><a href="safe.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details><details class="source" data-source="unfair.cfg"><summary>unfair.cfg</summary><p><a href="unfair.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details><details class="source" data-source="verification.json"><summary>verification.json</summary><p><a href="verification.json" download>Download source</a></p><pre><code>{
+  &quot;lesson&quot;: &quot;16-resource-scheduling&quot;,
+  &quot;checkedAtUtc&quot;: &quot;2026-12-07T02:08:28.230734+00:00&quot;,
+  &quot;checker&quot;: &quot;TLC 2.19 (official TLA+ tools release 1.7.4)&quot;,
+  &quot;jarSha256&quot;: &quot;936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88&quot;,
+  &quot;workers&quot;: 1,
+  &quot;modelSha256&quot;: &quot;C9809AEC45B22CAAB078F491B67DC298FC6971C3043A6FEA3EF8E7870E723EAE&quot;,
+  &quot;suites&quot;: [
+    {
+      &quot;bounds&quot;: {
+        &quot;Limit&quot;: 2
+      },
+      &quot;parser&quot;: {
+        &quot;passed&quot;: true,
+        &quot;exitCode&quot;: 0,
+        &quot;modelSha256&quot;: &quot;C9809AEC45B22CAAB078F491B67DC298FC6971C3043A6FEA3EF8E7870E723EAE&quot;,
+        &quot;outcome&quot;: &quot;Parsed and semantically analyzed&quot;
+      },
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;10&quot;,
+          &quot;distinct&quot;: &quot;8&quot;,
+          &quot;modelSha256&quot;: &quot;C9809AEC45B22CAAB078F491B67DC298FC6971C3043A6FEA3EF8E7870E723EAE&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;Safety&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: Safety&quot;,
+          &quot;generated&quot;: &quot;5&quot;,
+          &quot;distinct&quot;: &quot;5&quot;,
+          &quot;modelSha256&quot;: &quot;C9809AEC45B22CAAB078F491B67DC298FC6971C3043A6FEA3EF8E7870E723EAE&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;,
+          &quot;case&quot;: &quot;broken&quot;,
+          &quot;configSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;10&quot;,
+          &quot;distinct&quot;: &quot;8&quot;,
+          &quot;modelSha256&quot;: &quot;C9809AEC45B22CAAB078F491B67DC298FC6971C3043A6FEA3EF8E7870E723EAE&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;,
+          &quot;case&quot;: &quot;liveness&quot;,
+          &quot;configSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;10&quot;,
+          &quot;distinct&quot;: &quot;8&quot;,
+          &quot;modelSha256&quot;: &quot;C9809AEC45B22CAAB078F491B67DC298FC6971C3043A6FEA3EF8E7870E723EAE&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;
+        }
+      ]
+    },
+    {
+      &quot;bounds&quot;: {
+        &quot;Limit&quot;: 3
+      },
+      &quot;parser&quot;: null,
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;26&quot;,
+          &quot;distinct&quot;: &quot;20&quot;,
+          &quot;modelSha256&quot;: &quot;C9809AEC45B22CAAB078F491B67DC298FC6971C3043A6FEA3EF8E7870E723EAE&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;8F45311397CA77BAFBCF548358899D0F87C751716A187E00D1EBD90D42A85288&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;Safety&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: Safety&quot;,
+          &quot;generated&quot;: &quot;6&quot;,
+          &quot;distinct&quot;: &quot;6&quot;,
+          &quot;modelSha256&quot;: &quot;C9809AEC45B22CAAB078F491B67DC298FC6971C3043A6FEA3EF8E7870E723EAE&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;AF097116A6382C39FC1FAA604AC62DEDB5CA14C1D6A63C6B2C7BCC838A368EC4&quot;,
+          &quot;case&quot;: &quot;broken&quot;,
+          &quot;configSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;26&quot;,
+          &quot;distinct&quot;: &quot;20&quot;,
+          &quot;modelSha256&quot;: &quot;C9809AEC45B22CAAB078F491B67DC298FC6971C3043A6FEA3EF8E7870E723EAE&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;9771F9F1E61F3AC56F576834098E85469C20AC0A8EFD55EB4EF3342B331A5354&quot;,
+          &quot;case&quot;: &quot;liveness&quot;,
+          &quot;configSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;26&quot;,
+          &quot;distinct&quot;: &quot;20&quot;,
+          &quot;modelSha256&quot;: &quot;C9809AEC45B22CAAB078F491B67DC298FC6971C3043A6FEA3EF8E7870E723EAE&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;EE2817CAC217AAB5545D52310FFB8DC888F3360681BE9E94B943DCD99B44642A&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;
+        }
+      ]
+    }
+  ]
+}
+</code></pre></details></section><section id="official-resources"><h2>Official resources and further study</h2><ul><li><a href="https://lamport.azurewebsites.net/tla/book.html">Specifying Systems</a>: behaviors and invariants; chapter 8 for fairness, chapter 10 for composition, and chapter 14 for TLC.</li><li><a href="https://lamport.azurewebsites.net/tla/safety-liveness.pdf">Safety, Liveness, and Fairness</a>: mathematical definitions and their scope.</li><li><a href="https://github.com/tlaplus/tlaplus/blob/master/USE.md">Official TLA+ CLI instructions</a>: SANY and TLC.</li></ul></section><nav aria-label="Course navigation"><a href="../../project-proposal.html#lesson-16-resource-scheduling">Back to all eighteen projects</a><a href="../../verification.html#lesson-16-verification">Course verification report</a><a href="../15-verification-quorums/lesson.html">Previous lesson</a><a href="../17-adaptive-policies/lesson.html">Next lesson</a></nav><footer>Finite checking, hand-worked proofs, and implementation claims have separate scopes. This page has no scripts, external assets or progress tracking.</footer></main></body></html>

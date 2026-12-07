@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="A rigorous introduction, ten foundational TLA+ projects and an advanced orchestration lesson with models, bug experiments, proofs, exercises and worked solutions.">
-<title>TLA+ Learning Lab · Eleven projects</title>
+<meta name="description" content="A rigorous introduction, ten foundational TLA+ projects and eight advanced orchestration lessons with models, bug experiments, proofs, exercises and worked solutions.">
+<title>TLA+ Learning Lab · Eighteen projects</title>
 <style>
 :root{color-scheme:dark;--bg:#10141b;--panel:#19212d;--line:#344154;--text:#ecf0f6;--muted:#b6c2d4;--mint:#8fe4c3;--gold:#ffd18a;--pink:#ffb1bc}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:1100px;margin:auto;padding:40px 28px 70px}header{padding:30px 0 36px;border-bottom:1px solid var(--line)}.eyebrow{color:var(--mint);font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;font-weight:700}h1{font-size:clamp(2.5rem,6vw,4.7rem);line-height:1.06;letter-spacing:-.045em;max-width:860px;margin:18px 0 24px}h2{font-size:1.8rem;line-height:1.2;margin:0 0 18px;letter-spacing:-.025em}h3{font-size:1.1rem;margin:0 0 8px}.lead{font-size:1.25rem;max-width:780px;color:var(--muted)}.tag{display:inline-block;border:1px solid var(--line);padding:5px 12px;border-radius:30px;font-size:.82rem;margin:3px 6px 3px 0;color:var(--muted)}nav{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px}a{color:var(--mint);text-underline-offset:4px}a:hover{color:#fff}a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:4px}section{padding-top:48px;scroll-margin-top:20px}p{margin:0 0 16px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}.note{border-left:4px solid var(--gold);padding:15px 20px;background:#252323;border-radius:0 10px 10px 0;margin:22px 0}.good{border-color:var(--mint)}.small,footer{font-size:.88rem;color:var(--muted)}strong{color:#fff}code,pre{font-family:Consolas,"Cascadia Code",monospace}code{color:#bfe6ff;font-size:.9em}pre{white-space:pre;overflow:auto;background:#0c1017;border:1px solid var(--line);border-radius:12px;padding:20px;font-size:14px;line-height:1.55;color:#d1e2f8}li{margin:7px 0}ul,ol{padding-left:24px;margin-top:8px}.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:12px}table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:650px}th,td{text-align:left;padding:13px 15px;border-bottom:1px solid var(--line);vertical-align:top}th{background:var(--panel);color:var(--mint)}tr:last-child td{border-bottom:0}.danger{color:var(--pink)}.milestone{display:grid;grid-template-columns:48px 1fr;gap:16px;margin:0 0 18px}.number{font-size:1.5rem;color:var(--mint);font-weight:700}.milestone .card{padding:22px}details{border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin-top:18px}summary{cursor:pointer;font-weight:700;color:var(--mint)}details p{margin-top:14px}.status{color:var(--gold)}footer{border-top:1px solid var(--line);margin-top:45px;padding-top:22px}button{background:var(--mint);color:#10251e;border:0;border-radius:8px;padding:10px 16px;font:inherit;font-weight:650;cursor:pointer}button:disabled{opacity:.5;cursor:default}.trace-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0}.live{min-height:140px}.live p:last-child{margin-bottom:0}.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:700px){main{padding:24px 18px 50px}.grid{grid-template-columns:1fr}.card{padding:20px}h2{font-size:1.5rem}.milestone{grid-template-columns:30px 1fr;gap:10px}nav{gap:12px}pre{font-size:12px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{body{background:#fff;color:#111}h1,h2,h3,strong{color:#111}a,code,pre,.eyebrow,.number,th{color:#164c47}.card,pre,.note,th{background:#f5f5f5}.small,footer,.lead,.tag{color:#333}details{break-inside:avoid}.trace-controls{display:none}}
@@ -20,13 +20,13 @@
 <header>
 <div class="eyebrow">TLA+ Learning Lab · first course for experienced thinkers</div>
 <h1>Small models.<br>Precise arguments.</h1>
-<p class="lead">Study state spaces, relations and temporal logic through ten small systems and an advanced coding-agent orchestration model. Derive invariants, reproduce counterexamples and state exactly what each result establishes.</p>
+<p class="lead">Study state spaces, relations and temporal logic through ten small systems and eight advanced models of durable and concurrent orchestration. Derive invariants, reproduce counterexamples and state exactly what each result establishes.</p>
 <div><span class="tag">No prior TLA+ knowledge</span><span class="tag">No-install first exercise</span><span class="tag">Offline reading</span></div>
 <div class="note"><!--CHECK_STATUS--></div>
-<nav class="fallback-nav" id="fallback-nav" aria-label="Sections"><a href="#tutorial-panel">Tutorial</a><a href="#projects-panel">Projects (11)</a></nav>
+<nav class="fallback-nav" id="fallback-nav" aria-label="Sections"><a href="#tutorial-panel">Tutorial</a><a href="#projects-panel">Projects (18)</a></nav>
 <div class="tabs" id="tabs" role="tablist" aria-label="Learning lab sections" hidden>
 <button type="button" id="tutorial-tab" role="tab" aria-selected="true" aria-controls="tutorial-panel" tabindex="0">Tutorial</button>
-<button type="button" id="projects-tab" role="tab" aria-selected="false" aria-controls="projects-panel" tabindex="-1">Projects (11)</button>
+<button type="button" id="projects-tab" role="tab" aria-selected="false" aria-controls="projects-panel" tabindex="-1">Projects (18)</button>
 </div>
 <noscript><p class="small">JavaScript is off: both sections appear below. Use the section links above. All teaching content remains readable.</p></noscript>
 </header>
@@ -174,7 +174,7 @@ INVARIANT WithinLimit</code></pre>
 <li><a href="https://github.com/tlaplus/tlaplus">Official TLA+ tools repository</a> — TLC and current tooling documentation.</li>
 </ul>
 <p>Links checked 5 December 2026. Reading, navigation and examples use no external assets. Following a resource link requires internet access. This page sends no background requests and saves no progress.</p>
-<p>All eleven downloadable model modules have recorded TLC results: thirty foundational experiments and sixteen advanced experiments at two bounds. Explanatory traces are hand-written witnesses; the introductory listing is discussed separately. See the verification report for exact source hashes and scope.</p>
+<p>All eighteen downloadable model modules have recorded TLC results: thirty foundational experiments and seventy-two advanced experiments at two bounds. Explanatory traces are hand-written witnesses; the introductory listing is discussed separately. See the verification report for exact source hashes and scope.</p>
 </footer>
 </main>
 <script>

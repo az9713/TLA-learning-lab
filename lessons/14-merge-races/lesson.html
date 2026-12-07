@@ -1,0 +1,254 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lesson 14 | Merge races and compare-and-swap | TLA+ Learning Lab</title><style>html{color-scheme:dark;scroll-behavior:smooth}*{box-sizing:border-box}body{margin:0;background:#10141b;color:#ecf0f6;font:17px/1.7 system-ui,sans-serif}main{max-width:1050px;margin:auto;padding:35px 25px 70px}a{color:#8fe4c3}a:focus-visible,summary:focus-visible{outline:3px solid #ffd18a;outline-offset:4px}h1{font-size:clamp(2rem,5vw,3.4rem);line-height:1.15}h2{border-top:1px solid #344154;padding-top:30px;margin-top:45px;scroll-margin-top:20px}h3{color:#bfe6ff}nav{display:flex;gap:14px;flex-wrap:wrap;margin:22px 0}.note,details{border:1px solid #344154;background:#19212d;border-radius:10px;padding:18px;margin:18px 0}summary{cursor:pointer;color:#8fe4c3;font-weight:bold}pre{overflow:auto;white-space:pre;padding:18px;background:#0c1017;border:1px solid #344154;border-radius:8px;font:14px/1.6 Consolas,monospace}pre code{white-space:pre}code{color:#bfe6ff}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{border:1px solid #344154;padding:10px;text-align:left;vertical-align:top}th{background:#19212d}.small,footer{color:#b6c2d4;font-size:.88rem}li{margin:8px 0}footer{border-top:1px solid #344154;margin-top:40px;padding-top:20px}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{body{background:white;color:black}pre,details,th{background:white;color:black}code,a,h3{color:#123}nav{display:none}}</style></head><body><main><div class="small">TLA+ Learning Lab · Advanced course</div><nav aria-label="Course navigation"><a href="../../project-proposal.html#lesson-14-merge-races">Back to all eighteen projects</a><a href="../../verification.html#lesson-14-verification">Course verification report</a><a href="../13-dependency-graphs/lesson.html">Previous lesson</a><a href="../15-verification-quorums/lesson.html">Next lesson</a></nav><nav aria-label="Lesson contents"><a href="#section-1">1. Step zero: overwrite an accepted update</a><a href="#section-2">2. State and abstraction</a><a href="#section-3">3. The compare-and-swap relation</a><a href="#section-4">4. Prove preservation, including bounded sequence types</a><a href="#section-5">5. Liveness and retry</a><a href="#section-6">6. Laboratory</a><a href="#section-7">7. Exercises with worked answers</a><a href="#section-8">8. Implementation mapping and finish line</a></nav><h1>Lesson 14 · Merge races and compare-and-swap</h1>
+<p><strong>Prerequisites:</strong> Lessons 11–13. <strong>Time:</strong> 4 hours. <strong>Objective:</strong> explain the linearization point at which a concurrent publication becomes accepted, and prevent lost updates.</p>
+<h2 id="section-1">1. Step zero: overwrite an accepted update</h2>
+<p>Two writers A and B read an empty target. A prepares [A]; B independently prepares [B]. Accept A, then accept B without comparing its base to the current target. The target becomes [B], although the accepted set is {A,B}.</p>
+<p>In the supplied numeric model use writers 1 and 2:</p>
+<pre><code>Read(1), Read(2), Commit(1), Commit(2)
+head:      []      []       [1]        [2]
+accepted:  {}      {}       {1}        {1,2}
+</code></pre>
+<p>The repaired Commit(2) is disabled after Commit(1). Refresh(2) reads [1], after which Commit(2) can publish [1,2]. These are hand-constructed witnesses, not claims about TLC's exact trace ordering.</p>
+<h2 id="section-2">2. State and abstraction</h2>
+<p>Writers = 1..Limit. head is a finite sequence of writer IDs. snapshot maps each writer to a sequence it observed. ready is the set that has read a target; accepted is the set whose update has been accepted. Each writer commits at most once.</p>
+<p>A sequence stands for the ordered inclusion of accepted updates, not literal Git contents or commit hashes. Histories enumerates sequences of length at most Limit, keeping the type predicate finite. This model has no merge conflicts, deletion, force push, rollback, crash or dishonest writer. It studies whether acceptance preserves previously accepted work.</p>
+<p>Read captures head. Refresh updates a stale snapshot. Commit atomically compares and writes in repaired mode; the broken mode omits the comparison. The compare and write must be one atomic operation. Two separate API calls do not implement that action.</p>
+<h2 id="section-3">3. The compare-and-swap relation</h2>
+<p>A conditional update from expected base b to candidate c has the relation:</p>
+<pre><code>CAS(b,c)(h,h′) ≜ (h = b) ∧ (h′ = c)
+candidate(w) = Append(snapshot[w], w)
+</code></pre>
+<p>The successful CAS is the linearization point. Several writers may prepare concurrently, but successful conditional updates have an order consistent with head's evolution. Failed CAS attempts confer no acceptance.</p>
+<p>The safety requirement is Members(head) = accepted. It checks both directions: no accepted writer disappears, and the current target does not contain an unaccepted writer.</p>
+<h2 id="section-4">4. Prove preservation, including bounded sequence types</h2>
+<p>A useful strengthening J includes TypeOK, Members(head) = accepted, absence of repeated IDs in head, and the fact that every snapshot is a prefix of head.</p>
+<p>Init has empty sequences and sets. Read and Refresh copy head into one snapshot, preserving the prefix relation and leaving acceptance unchanged. For corrected Commit(w), snapshot[w] = head and w is not accepted. By J, w is not already in head. Appending w therefore preserves uniqueness, extends every old snapshot prefix, and changes both Members(head) and accepted by exactly {w}.</p>
+<p>The new length remains at most Limit because the old head contains distinct accepted IDs and w was one of the remaining writers. This step supplies the fact needed to preserve the finite Histories type; simply asserting that type is not a proof.</p>
+<p>Terminal stuttering preserves J. The broken Commit admits a stale prefix as its base and can discard the accepted suffix. The named Safety invariant exposes the loss while TypeOK still holds.</p>
+<h2 id="section-5">5. Liveness and retry</h2>
+<p>Progress is eventual accepted = Writers. Let U be the number of unaccepted writers. Let P count unread writers plus stale snapshots among ready, unaccepted writers. Use rank (U,P) in lexicographic order.</p>
+<p>Commit decreases U, although it may make other snapshots stale. Read decreases P by resolving one unread writer with a fresh snapshot. Refresh decreases P by repairing one stale snapshot. Before completion there is a Read, Refresh or Commit enabled. Every non-stuttering step decreases the rank, so weak fairness of Next suffices in this finite one-commit-per-writer model.</p>
+<p>This argument does not establish starvation freedom under an unbounded stream of new writers. A real retry loop may need backoff, admission control or a stronger scheduling contract. Fairness of “some system action happens” is generally insufficient for recurring clients.</p>
+<h2 id="section-6">6. Laboratory</h2>
+<p>Check two and three writers. First predict why two snapshots of the same old head are required to expose the defect. In the broken trace, locate the first accepted set that is not equal to the target's members. In the repaired graph, inspect the disabled commit and the Refresh that makes it possible.</p>
+<p>unfair.cfg intentionally permits permanent initial stuttering. That temporal failure is separate from a lost-update invariant failure.</p>
+<h2 id="section-7">7. Exercises with worked answers</h2>
+<h3>Exercise 1 · Compare, then write</h3>
+<p>Replace the atomic Commit with CheckBase followed later by Write. Give a violating interleaving.</p>
+<details><summary>Worked answer</summary>
+
+<p>Both writers can check the empty base successfully; A writes [A], then B writes [B] using its earlier approval. A separate checked Boolean does not preserve the condition until use. Put compare-and-write in one transaction or use the target's conditional update primitive at the write itself.</p>
+</details>
+
+<h3>Exercise 2 · ABA</h3>
+<p>If a target can change from x to y and back to x, does value equality detect that intervening change?</p>
+<details><summary>Hint and worked answer</summary>
+
+<p>No. A stale expected value x matches again. The supplied append-only history cannot exhibit ABA. Add a monotonically increasing generation and compare (value,generation), or justify why intervening history is irrelevant. A content digest identifies bytes, while a version can identify an authority epoch.</p>
+</details>
+
+<h3>Exercise 3 · Which artifact was verified?</h3>
+<p>Suppose a candidate passed tests against its old base. Can Refresh silently transplant that evidence onto the new candidate?</p>
+<details><summary>Worked answer</summary>
+
+<p>No. A new merge candidate may have different behavior. Bind verification to the exact candidate and policy, as in Lesson 11, and rerun or prove a valid reuse rule after recomputing against the new base. This model preserves accepted updates; it does not verify the semantic correctness of the merged code.</p>
+</details>
+
+<h3>Exercise 4 · Why refresh needs a guard</h3>
+<p>Why require snapshot[w] ≠ head before Refresh?</p>
+<details><summary>Worked answer</summary>
+
+<p>It makes Refresh a non-stuttering repair step and supports the decreasing rank. A refresh of an already-current snapshot changes nothing; treating it as useful scheduler progress would be misleading. TLA+'s fairness operators distinguish non-stuttering action steps. Even with the unguarded action, a correct analysis must account for the unchanged step rather than counting it as rank decrease.</p>
+</details>
+
+<h2 id="section-8">8. Implementation mapping and finish line</h2>
+<p>Map head to an authoritative target revision, snapshot to a captured expected revision, and Commit to a conditional ref update or database compare-and-swap. accepted is a ghost audit set; a real receipt log must reflect the atomic update's result, not a preflight check.</p>
+<p>Finish when you can explain the linearization point, reproduce the lost update and repair, prove the prefix and uniqueness strengthening, and identify the boundary between publication safety and candidate verification. Lesson 15 examines how multiple verifiers can justify one candidate.</p>
+<section id="model-laboratory"><h2>Reproduce the finite experiments</h2><p>Use an existing Java 11+ runtime and the official tools JAR. Run these commands from this lesson directory, replacing TLA_TOOLS_JAR with its path. No installation is needed for the paper exercises.</p><pre><code>java -cp &quot;TLA_TOOLS_JAR&quot; tla2sany.SANY MergeRace.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config safe.cfg MergeRace.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config broken.cfg MergeRace.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config liveness.cfg MergeRace.tla
+java -cp &quot;TLA_TOOLS_JAR&quot; tlc2.TLC -workers 1 -config unfair.cfg MergeRace.tla</code></pre><p>safe.cfg selects the repair and checks TypeOK and Safety. broken.cfg selects the defect and must violate Safety while remaining type-correct. liveness.cfg uses FairSpec and checks Progress; unfair.cfg checks the same property under Spec and must return a temporal counterexample. Constants remain fixed within each behavior. Default files set Limit = 2; for the expanded instance, copy a configuration and set Limit = 3.</p><p>To rerun all seven lessons at both bounds from the repository root, use the existing checker. It downloads nothing and writes logs to the chosen output folder.</p><pre><code>python scripts/check-extensions.py --jar PATH_TO/tla2tools.jar --output PATH_TO/check-results</code></pre><h3>Actual recorded SANY and TLC evidence</h3><p>SANY parsing and semantic analysis passed. All eight expected TLC outcomes matched for these exact source hashes. Recorded at 2026-12-07T02:07:58.244810+00:00; TLC 2.19 (official TLA+ tools release 1.7.4), one worker. Deadlock checking enabled; no state constraints or symmetry reduction.</p><div class="table-wrap"><table><thead><tr><th>Limit</th><th>Configuration</th><th>Observed outcome</th><th>Distinct states</th></tr></thead><tbody><tr><td>2</td><td>safe</td><td>Completed without errors</td><td>12</td></tr><tr><td>2</td><td>broken</td><td>Expected invariant violation: Safety</td><td>12</td></tr><tr><td>2</td><td>liveness</td><td>Completed without errors</td><td>12</td></tr><tr><td>2</td><td>unfair</td><td>Expected temporal violation: Progress</td><td>12</td></tr><tr><td>3</td><td>safe</td><td>Completed without errors</td><td>65</td></tr><tr><td>3</td><td>broken</td><td>Expected invariant violation: Safety</td><td>27</td></tr><tr><td>3</td><td>liveness</td><td>Completed without errors</td><td>65</td></tr><tr><td>3</td><td>unfair</td><td>Expected temporal violation: Progress</td><td>65</td></tr></tbody></table></div><p class="small">Negative runs stop at a counterexample; their counts are not exhaustive full-graph sizes. These finite instances do not prove arbitrary bounds, real storage semantics, or an implementation refinement. The mathematical derivations above are hand-worked; no proof-assistant validation is claimed. Raw logs are retained in CI artifacts.</p><p>Checker JAR SHA-256: <code>936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88</code>. <a href="verification.json">Machine-readable evidence and exact source hashes</a>.</p></section><section id="source-appendix"><h2>Complete source appendix</h2><p>These are the authoritative source bytes, escaped after Markdown rendering to preserve indentation. Download the whole repository for all relative links, or save this self-contained page for offline reading.</p><details class="source" data-source="MergeRace.tla"><summary>MergeRace.tla</summary><p><a href="MergeRace.tla" download>Download source</a></p><pre><code>---- MODULE MergeRace ----
+EXTENDS Naturals, Sequences, FiniteSets
+CONSTANTS Broken, Limit
+ASSUME Broken \in BOOLEAN /\ Limit \in Nat /\ Limit &gt;= 2
+Writers == 1..Limit
+Histories == UNION {[1..k -&gt; Writers] : k \in 0..Limit}
+VARIABLES head, snapshot, ready, accepted
+vars == &lt;&lt;head, snapshot, ready, accepted&gt;&gt;
+Init == /\ head = &lt;&lt;&gt;&gt; /\ snapshot = [w \in Writers |-&gt; &lt;&lt;&gt;&gt;]
+        /\ ready = {} /\ accepted = {}
+Read(w) == /\ w \notin ready /\ ready&#x27; = ready \cup {w}
+           /\ snapshot&#x27; = [snapshot EXCEPT ![w] = head]
+           /\ UNCHANGED &lt;&lt;head, accepted&gt;&gt;
+Refresh(w) == /\ w \in ready \ accepted /\ snapshot[w] # head
+              /\ snapshot&#x27; = [snapshot EXCEPT ![w] = head]
+              /\ UNCHANGED &lt;&lt;head, ready, accepted&gt;&gt;
+Commit(w) == /\ w \in ready \ accepted
+             /\ (Broken \/ snapshot[w] = head)
+             /\ head&#x27; = Append(snapshot[w], w) /\ accepted&#x27; = accepted \cup {w}
+             /\ UNCHANGED &lt;&lt;snapshot, ready&gt;&gt;
+Done == accepted = Writers
+Next == (\E w \in Writers : Read(w) \/ Refresh(w) \/ Commit(w))
+        \/ (Done /\ UNCHANGED vars)
+Spec == Init /\ [][Next]_vars
+FairSpec == Spec /\ WF_vars(Next)
+TypeOK == /\ head \in Histories /\ snapshot \in [Writers -&gt; Histories]
+          /\ ready \subseteq Writers /\ accepted \subseteq ready
+Members(h) == {h[i] : i \in DOMAIN h}
+Safety == Members(head) = accepted
+Progress == &lt;&gt;Done
+====
+</code></pre></details><details class="source" data-source="broken.cfg"><summary>broken.cfg</summary><p><a href="broken.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = TRUE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details><details class="source" data-source="liveness.cfg"><summary>liveness.cfg</summary><p><a href="liveness.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION FairSpec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details><details class="source" data-source="safe.cfg"><summary>safe.cfg</summary><p><a href="safe.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+</code></pre></details><details class="source" data-source="unfair.cfg"><summary>unfair.cfg</summary><p><a href="unfair.cfg" download>Download source</a></p><pre><code>CONSTANTS
+  Broken = FALSE
+  Limit = 2
+SPECIFICATION Spec
+INVARIANT TypeOK
+INVARIANT Safety
+PROPERTY Progress
+</code></pre></details><details class="source" data-source="verification.json"><summary>verification.json</summary><p><a href="verification.json" download>Download source</a></p><pre><code>{
+  &quot;lesson&quot;: &quot;14-merge-races&quot;,
+  &quot;checkedAtUtc&quot;: &quot;2026-12-07T02:07:58.244810+00:00&quot;,
+  &quot;checker&quot;: &quot;TLC 2.19 (official TLA+ tools release 1.7.4)&quot;,
+  &quot;jarSha256&quot;: &quot;936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88&quot;,
+  &quot;workers&quot;: 1,
+  &quot;modelSha256&quot;: &quot;8E9C8B34FAAAA284A131BA1CE38DDEBA16AA0135F79AC364545B29ECF313D067&quot;,
+  &quot;suites&quot;: [
+    {
+      &quot;bounds&quot;: {
+        &quot;Limit&quot;: 2
+      },
+      &quot;parser&quot;: {
+        &quot;passed&quot;: true,
+        &quot;exitCode&quot;: 0,
+        &quot;modelSha256&quot;: &quot;8E9C8B34FAAAA284A131BA1CE38DDEBA16AA0135F79AC364545B29ECF313D067&quot;,
+        &quot;outcome&quot;: &quot;Parsed and semantically analyzed&quot;
+      },
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;17&quot;,
+          &quot;distinct&quot;: &quot;12&quot;,
+          &quot;modelSha256&quot;: &quot;8E9C8B34FAAAA284A131BA1CE38DDEBA16AA0135F79AC364545B29ECF313D067&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;Safety&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: Safety&quot;,
+          &quot;generated&quot;: &quot;19&quot;,
+          &quot;distinct&quot;: &quot;12&quot;,
+          &quot;modelSha256&quot;: &quot;8E9C8B34FAAAA284A131BA1CE38DDEBA16AA0135F79AC364545B29ECF313D067&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;,
+          &quot;case&quot;: &quot;broken&quot;,
+          &quot;configSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;17&quot;,
+          &quot;distinct&quot;: &quot;12&quot;,
+          &quot;modelSha256&quot;: &quot;8E9C8B34FAAAA284A131BA1CE38DDEBA16AA0135F79AC364545B29ECF313D067&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;,
+          &quot;case&quot;: &quot;liveness&quot;,
+          &quot;configSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;17&quot;,
+          &quot;distinct&quot;: &quot;12&quot;,
+          &quot;modelSha256&quot;: &quot;8E9C8B34FAAAA284A131BA1CE38DDEBA16AA0135F79AC364545B29ECF313D067&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;
+        }
+      ]
+    },
+    {
+      &quot;bounds&quot;: {
+        &quot;Limit&quot;: 3
+      },
+      &quot;parser&quot;: null,
+      &quot;cases&quot;: [
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;109&quot;,
+          &quot;distinct&quot;: &quot;65&quot;,
+          &quot;modelSha256&quot;: &quot;8E9C8B34FAAAA284A131BA1CE38DDEBA16AA0135F79AC364545B29ECF313D067&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;8F45311397CA77BAFBCF548358899D0F87C751716A187E00D1EBD90D42A85288&quot;,
+          &quot;case&quot;: &quot;safe&quot;,
+          &quot;configSha256&quot;: &quot;891FCE31B242B2F4008E6D17A1461A22BE09AFC1312D178E1FEDD930D4259F72&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;Safety&quot;,
+          &quot;exitCode&quot;: 12,
+          &quot;outcome&quot;: &quot;Expected invariant violation: Safety&quot;,
+          &quot;generated&quot;: &quot;45&quot;,
+          &quot;distinct&quot;: &quot;27&quot;,
+          &quot;modelSha256&quot;: &quot;8E9C8B34FAAAA284A131BA1CE38DDEBA16AA0135F79AC364545B29ECF313D067&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;AF097116A6382C39FC1FAA604AC62DEDB5CA14C1D6A63C6B2C7BCC838A368EC4&quot;,
+          &quot;case&quot;: &quot;broken&quot;,
+          &quot;configSha256&quot;: &quot;27A91F0BE250F147A64233864E6CE85BB9E54CE69761E3B51FCA197FB059CA39&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;pass&quot;,
+          &quot;exitCode&quot;: 0,
+          &quot;outcome&quot;: &quot;Completed without errors&quot;,
+          &quot;generated&quot;: &quot;109&quot;,
+          &quot;distinct&quot;: &quot;65&quot;,
+          &quot;modelSha256&quot;: &quot;8E9C8B34FAAAA284A131BA1CE38DDEBA16AA0135F79AC364545B29ECF313D067&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;9771F9F1E61F3AC56F576834098E85469C20AC0A8EFD55EB4EF3342B331A5354&quot;,
+          &quot;case&quot;: &quot;liveness&quot;,
+          &quot;configSha256&quot;: &quot;E91992853D5559E42A90CA9D14B0CD798D30DEDB227D0C36C10AA647DBAC7FC9&quot;
+        },
+        {
+          &quot;passed&quot;: true,
+          &quot;expected&quot;: &quot;temporal:Progress&quot;,
+          &quot;exitCode&quot;: 13,
+          &quot;outcome&quot;: &quot;Expected temporal violation: Progress&quot;,
+          &quot;generated&quot;: &quot;109&quot;,
+          &quot;distinct&quot;: &quot;65&quot;,
+          &quot;modelSha256&quot;: &quot;8E9C8B34FAAAA284A131BA1CE38DDEBA16AA0135F79AC364545B29ECF313D067&quot;,
+          &quot;effectiveConfigSha256&quot;: &quot;EE2817CAC217AAB5545D52310FFB8DC888F3360681BE9E94B943DCD99B44642A&quot;,
+          &quot;case&quot;: &quot;unfair&quot;,
+          &quot;configSha256&quot;: &quot;7D75401B3E0CFB3862295A3F05F4FB98EAA6F089605DEE82BB20CB7A1578A7A6&quot;
+        }
+      ]
+    }
+  ]
+}
+</code></pre></details></section><section id="official-resources"><h2>Official resources and further study</h2><ul><li><a href="https://lamport.azurewebsites.net/tla/book.html">Specifying Systems</a>: behaviors and invariants; chapter 8 for fairness, chapter 10 for composition, and chapter 14 for TLC.</li><li><a href="https://lamport.azurewebsites.net/tla/safety-liveness.pdf">Safety, Liveness, and Fairness</a>: mathematical definitions and their scope.</li><li><a href="https://github.com/tlaplus/tlaplus/blob/master/USE.md">Official TLA+ CLI instructions</a>: SANY and TLC.</li></ul></section><nav aria-label="Course navigation"><a href="../../project-proposal.html#lesson-14-merge-races">Back to all eighteen projects</a><a href="../../verification.html#lesson-14-verification">Course verification report</a><a href="../13-dependency-graphs/lesson.html">Previous lesson</a><a href="../15-verification-quorums/lesson.html">Next lesson</a></nav><footer>Finite checking, hand-worked proofs, and implementation claims have separate scopes. This page has no scripts, external assets or progress tracking.</footer></main></body></html>

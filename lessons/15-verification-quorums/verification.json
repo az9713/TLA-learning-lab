@@ -1,0 +1,127 @@
+{
+  "lesson": "15-verification-quorums",
+  "checkedAtUtc": "2026-12-07T02:08:13.780830+00:00",
+  "checker": "TLC 2.19 (official TLA+ tools release 1.7.4)",
+  "jarSha256": "936A262061C914694DFD669A543BE24573C45D5AA0FF20A8B96B23D01E050E88",
+  "workers": 1,
+  "modelSha256": "83E2347C0466916CC79B2E82D401CAC403FAD36501C0B8269D79E113C37A188C",
+  "suites": [
+    {
+      "bounds": {
+        "Limit": 3
+      },
+      "parser": {
+        "passed": true,
+        "exitCode": 0,
+        "modelSha256": "83E2347C0466916CC79B2E82D401CAC403FAD36501C0B8269D79E113C37A188C",
+        "outcome": "Parsed and semantically analyzed"
+      },
+      "cases": [
+        {
+          "passed": true,
+          "expected": "pass",
+          "exitCode": 0,
+          "outcome": "Completed without errors",
+          "generated": "89",
+          "distinct": "41",
+          "modelSha256": "83E2347C0466916CC79B2E82D401CAC403FAD36501C0B8269D79E113C37A188C",
+          "effectiveConfigSha256": "8F45311397CA77BAFBCF548358899D0F87C751716A187E00D1EBD90D42A85288",
+          "case": "safe",
+          "configSha256": "8F45311397CA77BAFBCF548358899D0F87C751716A187E00D1EBD90D42A85288"
+        },
+        {
+          "passed": true,
+          "expected": "Safety",
+          "exitCode": 12,
+          "outcome": "Expected invariant violation: Safety",
+          "generated": "117",
+          "distinct": "59",
+          "modelSha256": "83E2347C0466916CC79B2E82D401CAC403FAD36501C0B8269D79E113C37A188C",
+          "effectiveConfigSha256": "AF097116A6382C39FC1FAA604AC62DEDB5CA14C1D6A63C6B2C7BCC838A368EC4",
+          "case": "broken",
+          "configSha256": "AF097116A6382C39FC1FAA604AC62DEDB5CA14C1D6A63C6B2C7BCC838A368EC4"
+        },
+        {
+          "passed": true,
+          "expected": "pass",
+          "exitCode": 0,
+          "outcome": "Completed without errors",
+          "generated": "89",
+          "distinct": "41",
+          "modelSha256": "83E2347C0466916CC79B2E82D401CAC403FAD36501C0B8269D79E113C37A188C",
+          "effectiveConfigSha256": "9771F9F1E61F3AC56F576834098E85469C20AC0A8EFD55EB4EF3342B331A5354",
+          "case": "liveness",
+          "configSha256": "9771F9F1E61F3AC56F576834098E85469C20AC0A8EFD55EB4EF3342B331A5354"
+        },
+        {
+          "passed": true,
+          "expected": "temporal:Progress",
+          "exitCode": 13,
+          "outcome": "Expected temporal violation: Progress",
+          "generated": "89",
+          "distinct": "41",
+          "modelSha256": "83E2347C0466916CC79B2E82D401CAC403FAD36501C0B8269D79E113C37A188C",
+          "effectiveConfigSha256": "EE2817CAC217AAB5545D52310FFB8DC888F3360681BE9E94B943DCD99B44642A",
+          "case": "unfair",
+          "configSha256": "EE2817CAC217AAB5545D52310FFB8DC888F3360681BE9E94B943DCD99B44642A"
+        }
+      ]
+    },
+    {
+      "bounds": {
+        "Limit": 5
+      },
+      "parser": null,
+      "cases": [
+        {
+          "passed": true,
+          "expected": "pass",
+          "exitCode": 0,
+          "outcome": "Completed without errors",
+          "generated": "1125",
+          "distinct": "345",
+          "modelSha256": "83E2347C0466916CC79B2E82D401CAC403FAD36501C0B8269D79E113C37A188C",
+          "effectiveConfigSha256": "741C12160B6A9CF7F1C38BD08487127D2AB38133E73447EAAA4FDEDF0B64A3F8",
+          "case": "safe",
+          "configSha256": "8F45311397CA77BAFBCF548358899D0F87C751716A187E00D1EBD90D42A85288"
+        },
+        {
+          "passed": true,
+          "expected": "Safety",
+          "exitCode": 12,
+          "outcome": "Expected invariant violation: Safety",
+          "generated": "632",
+          "distinct": "269",
+          "modelSha256": "83E2347C0466916CC79B2E82D401CAC403FAD36501C0B8269D79E113C37A188C",
+          "effectiveConfigSha256": "2B77D3B2CF55125098E1FE2B739A0B9F9A8560B2DC0590AACE4009183F5073A1",
+          "case": "broken",
+          "configSha256": "AF097116A6382C39FC1FAA604AC62DEDB5CA14C1D6A63C6B2C7BCC838A368EC4"
+        },
+        {
+          "passed": true,
+          "expected": "pass",
+          "exitCode": 0,
+          "outcome": "Completed without errors",
+          "generated": "1,125",
+          "distinct": "345",
+          "modelSha256": "83E2347C0466916CC79B2E82D401CAC403FAD36501C0B8269D79E113C37A188C",
+          "effectiveConfigSha256": "567FC3C5FBF35BF7E2C70242AB898FE23348C523125CE65717916E5DC2199F74",
+          "case": "liveness",
+          "configSha256": "9771F9F1E61F3AC56F576834098E85469C20AC0A8EFD55EB4EF3342B331A5354"
+        },
+        {
+          "passed": true,
+          "expected": "temporal:Progress",
+          "exitCode": 13,
+          "outcome": "Expected temporal violation: Progress",
+          "generated": "1,125",
+          "distinct": "345",
+          "modelSha256": "83E2347C0466916CC79B2E82D401CAC403FAD36501C0B8269D79E113C37A188C",
+          "effectiveConfigSha256": "112562AE07E924DBC354FDC4DA86A981AA21D622C561C5BE80B0CC32CBB4D9A9",
+          "case": "unfair",
+          "configSha256": "EE2817CAC217AAB5545D52310FFB8DC888F3360681BE9E94B943DCD99B44642A"
+        }
+      ]
+    }
+  ]
+}

@@ -12,12 +12,12 @@ const {lessons}=JSON.parse(read('curriculum.json'));
 const {lessons:theoryLessons}=JSON.parse(read('theory.json'));
 const evidence=JSON.parse(read('verification-results.json'));
 const advanced=loadAdvanced(root);
-assert.equal(advanced.length,1);
+assert.equal(advanced.length,8);
 assert(advanced.every(l=>l.verified),'Advanced lesson verification is stale or incomplete');
 const hash=p=>crypto.createHash('sha256').update(fs.readFileSync(path.join(root,p))).digest('hex').toUpperCase();
 assert.equal(lessons.length,10);
 assert.equal((html.match(/<button\b[^>]*role="tab"/g)||[]).length,2);
-assert.equal((html.match(/<article\b[^>]*data-project=/g)||[]).length,11);
+assert.equal((html.match(/<article\b[^>]*data-project=/g)||[]).length,18);
 assert(html.includes('lesson-11-agent-orchestration/lesson.html'));
 assert(read('verification.html').includes('id="lesson-11-verification"'));
 assert.equal((html.match(/<summary>Worked answer<\/summary>/g)||[]).length,40);
@@ -64,4 +64,4 @@ for(const id of ['tutorial-panel','projects-panel']){
  const tag=html.match(new RegExp('<div id="'+id+'"[^>]*>'))[0];
  assert(!/\bhidden\b/.test(tag),'no-JavaScript reading surface hidden');
 }
-console.log(JSON.stringify({foundationalLessons:10,advancedLessons:1,totalLessons:11,formalDerivations:10,proofExercises:10,coreWorkedAnswers:40,modelModules:11,configurations:38,verifiedExperiments:46,allSourceHashesMatch:true,localLinks:'valid',externalAssets:0,embeddedJavaScript:'syntax valid',noJavaScriptSections:'visible'},null,2));
+console.log(JSON.stringify({foundationalLessons:10,advancedLessons:8,totalLessons:18,formalDerivations:10,proofExercises:10,coreWorkedAnswers:40,modelModules:18,configurations:66,verifiedExperiments:102,allSourceHashesMatch:true,localLinks:'valid',externalAssets:0,embeddedJavaScript:'syntax valid',noJavaScriptSections:'visible'},null,2));
